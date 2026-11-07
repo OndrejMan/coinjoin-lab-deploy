@@ -1,0 +1,29 @@
+{
+  "metacentrum": {
+    "checkout": "~/coinjoin-pipeline",
+    "namespace": "crocs-coinjoin-ns",
+    "kubeconfig": "/storage/brno2/home/xman/.kube/kuba-cluster.yaml",
+    "artifactUri": "s3://xman-coinjoin-new/runs",
+    "endpoint": "https://s3.cl4.du.cesnet.cz",
+    "secret": "coinjoin-s3-credentials",
+    "credentialsFile": "/storage/brno2/home/xman/.aws/credentials",
+    "profile": "coinjoin",
+    "sshHost": "meta",
+    "principal": "xman@META"
+  },
+  "mainnet": {
+    "coreRoot": "/scratch/multijob-brno/xman/bitcoin-mainnet",
+    "rootUri": "s3://xman-coinjoin-new/bitcoin-mainnet",
+    "stateUri": "s3://xman-coinjoin-new/bitcoin-mainnet/sync",
+    "notebookStorageUri": "s3://xman-coinjoin-new/bitcoin-mainnet/sync/notebook-storage.json",
+    "coreBackupUri": "s3://xman-coinjoin-new/bitcoin-mainnet/core-checkpoint",
+    "indexDir": "/scratch/multijob-brno/xman/blocksci-mainnet",
+    "notebookRoot": "/scratch/multijob-brno/xman/mainnet-notebook",
+    "indexBackupUri": "s3://xman-coinjoin-new/bitcoin-mainnet/blocksci-index",
+    "indexStateUri": "s3://xman-coinjoin-new/bitcoin-mainnet/index",
+    "multijob": "brno",
+    "blocksUri": "s3://xman-coinjoin-new/bitcoin-mainnet/blocks",
+    "dumplingsUri": "s3://xman-coinjoin-new/bitcoin-mainnet/dumplings",
+    "scanScript": "~/coinjoin-pipeline/scripts/metacentrum_mainnet_coinjoin_scan.py"
+  }
+}

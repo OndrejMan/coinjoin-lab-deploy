@@ -1,0 +1,84 @@
+# The Scenario Lab and its MetaCentrum access from published images only:
+#   cp .env.example .env            # and edit it
+#   cp site/site.example.json site/site.json   # and edit it
+#   docker compose up -d
+#   docker exec -it cj-frontend cj-kinit
+# Then open http://127.0.0.1:5173 (LAB_BIND/LAB_PORT). README.md has the details.
+name: coinjoin-lab
+
+services:
+  lab:
+    image: ghcr.io/ondrejman/scenario-lab:${TAG:-latest}
+    restart: unless-stopped
+    # coinjoin-pipeline's k3d tests stop every other running container unless labelled.
+    labels:
+      coinjoin.keep: "true"
+    # The page has no login; keep it on this machine unless a proxy guards it.
+    ports:
+      - "${LAB_BIND:-127.0.0.1}:${LAB_PORT:-5173}:5173"
+    environment:
+      LAB_TRANSPORT: ssh
+      # Unset, these come from the site file.
+      ARTIFACT_URI: ${ARTIFACT_URI:-}
+      S3_ENDPOINT_URL: ${S3_ENDPOINT_URL:-}
+      S3_PROFILE: ${S3_PROFILE:-}
+      S3_CREDENTIALS_FILE: /workspace/aws/credentials
+      LAB_SITE_CONFIG: ${LAB_SITE_FILE:+/workspace/site/${LAB_SITE_FILE}}
+      LAB_ALLOWED_HOSTS: ${LAB_ALLOWED_HOSTS:-}
+      LAB_DOWNLOAD_DIR: /workspace/metacentrum-data
+      LAB_DOWNLOAD_LABEL: the lab-downloads volume
+      LAB_EXPLORER_SOURCE: /workspace/coinjoin-explorer/coinjoin-analysis/src/cj_browser
+      LAB_RUNS_DIR: /workspace/lab-runs
+      LAB_NOTIFY_URL: ${LAB_NOTIFY_URL:-}
+    volumes:
+      - ${S3_CREDENTIALS_DIR:-~/.aws}:/workspace/aws:ro
+      - ./site:/workspace/site:ro
+      - lab-runs:/workspace/lab-runs
+      - lab-downloads:/workspace/metacentrum-data
+      # The socket the frontend container serves the Lab's operations on.
+      - frontend-socket:/workspace/scenario-lab/.frontend-container
+    depends_on:
+      - frontend
+
+  # The MetaCentrum frontend's role: S3, Kubernetes (the emulation Job) and PBS (the analyses).
+  frontend:
+    image: ghcr.io/ondrejman/cj-frontend:${TAG:-latest}
+    container_name: ${CJ_FRONTEND_CONTAINER:-cj-frontend}
+    restart: unless-stopped
+    labels:
+      coinjoin.keep: "true"
+    # MetaCentrum's PBS server answers only over IPv6, which Docker's default network lacks.
+    network_mode: host
+    environment:
+      CJ_FRONTEND_USER: ${CJ_FRONTEND_USER:?set your MetaCentrum login in .env}
+      CJ_FRONTEND_HOME: ${CJ_FRONTEND_HOME:?set your MetaCentrum home in .env}
+      CJ_KERBEROS_PRINCIPAL: ${CJ_KERBEROS_PRINCIPAL:?set your Kerberos principal in .env}
+      # The Lab connects as uid 1000; keep it so unless you rebuild the Lab image.
+      CJ_FRONTEND_UID: "1000"
+      CJ_FRONTEND_GID: "1000"
+      CJ_PBS_SERVER: ${CJ_PBS_SERVER:-pbs-m1.metacentrum.cz}
+      LAB_SITE_CONFIG: ${LAB_SITE_FILE:+/workspace/site/${LAB_SITE_FILE}}
+    volumes:
+      - ${S3_CREDENTIALS_DIR:-~/.aws}:/secrets/aws:ro
+      - type: bind
+        source: ${KUBECONFIG_FILE:?set the kubeconfig of your namespace in .env}
+        target: /secrets/kube/kubeconfig.yaml
+        read_only: true
+        bind:
+          create_host_path: false
+      - ${KRB5_CONFIG_FILE:-/etc/krb5.conf}:/etc/krb5.conf:ro
+      - ./site:/workspace/site:ro
+      - frontend-ticket:/krb
+      - frontend-home:${CJ_FRONTEND_HOME}
+      - frontend-lab-scenarios:/workspace/coinjoin-pipeline/scenarios/lab
+      - frontend-lab-examples:/workspace/coinjoin-pipeline/examples/lab
+      - frontend-socket:/run/cj-frontend
+
+volumes:
+  lab-runs:
+  lab-downloads:
+  frontend-ticket:
+  frontend-home:
+  frontend-lab-scenarios:
+  frontend-lab-examples:
+  frontend-socket:

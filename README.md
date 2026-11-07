@@ -1,0 +1,69 @@
+# coinjoin-lab-deploy
+
+Runs the Scenario Lab of the CoinJoin analysis pipeline on your machine, from published
+images only. No source checkout is needed.
+
+| Service                    | Image                            | What it does                                                                                                                                  |
+| -------------------------- | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `lab`                      | `ghcr.io/ondrejman/scenario-lab` | the web page: scenarios, runs, results; reads S3 itself                                                                                       |
+| `frontend` (`cj-frontend`) | `ghcr.io/ondrejman/cj-frontend`  | the MetaCentrum frontend's role: starts the emulation as a Kubernetes Job, the analyses as PBS jobs, and works with S3; contains the pipeline |
+
+Both images are built from the same scenario-lab commit (tags `latest` and the commit SHA)
+by its `Publish images` workflow.
+
+## What you need
+
+On MetaCentrum:
+
+- an account with Kerberos (`<login>@META`),
+- a Kubernetes namespace on the e-INFRA Rancher cluster, and its kubeconfig,
+- a CESNET S3 bucket and an access key, also stored as a Secret in that namespace,
+- the S3 credentials file and the kubeconfig in your MetaCentrum home, at the paths you put
+  in the site file: PBS jobs read them there.
+
+On this machine:
+
+- Docker with Compose, IPv6 connectivity (MetaCentrum's PBS server has no IPv4 address),
+- `~/.aws/credentials` with the S3 key (the profile named in the site file),
+- the kubeconfig, `/etc/krb5.conf` with the `META` realm,
+- access to the images: `docker login ghcr.io` with a token that can read packages.
+
+## Start
+
+```bash
+cp .env.example .env
+cp site/site.example.json site/site.json
+```
+
+In `.env` set your login, home, principal and kubeconfig. In `site/site.json` keep only
+the keys you change (for example `metacentrum.artifactUri`, `profile`, `secret`,
+`namespace`, `credentialsFile`, `kubeconfig`, `principal`, and the `mainnet` URIs). Unknown keys
+stop the Lab at startup.
+
+```bash
+docker compose up -d
+docker exec -it cj-frontend cj-kinit
+```
+
+`cj-kinit` asks for your MetaCentrum password once. The container renews the ticket
+until its renewal limit (7 days), after which you run `cj-kinit` again. The Lab is at
+http://127.0.0.1:5173.
+
+## Updating
+
+```bash
+docker compose pull && docker compose up -d
+```
+
+Recreating `cj-frontend` stops the runs it is driving (their Kubernetes and PBS jobs go
+on, but nothing submits their next stages), so update between runs. A run records the
+image digests it used in its `research_manifest.json`, whatever the tag.
+
+## Notes
+
+- The Lab's page has no login. `LAB_BIND` stays `127.0.0.1` unless a proxy with
+  authentication stands in front of it.
+- Only the frontend container mode is available here; the MetaCentrum frontend over SSH
+  needs the Lab's host bridge (scenario-lab repository).
+- Data lives in Docker volumes: `lab-runs` (the Lab's run records), `lab-downloads`
+  (downloaded runs), `frontend-home` (the frontend's run directories), `frontend-ticket`.
