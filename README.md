@@ -8,8 +8,12 @@ images only. No source checkout is needed.
 | `lab`                      | `ghcr.io/ondrejman/scenario-lab` | the web page: scenarios, runs, results; reads S3 itself                                                                                       |
 | `frontend` (`cj-frontend`) | `ghcr.io/ondrejman/cj-frontend`  | the MetaCentrum frontend's role: starts the emulation as a Kubernetes Job, the analyses as PBS jobs, and works with S3; contains the pipeline |
 
-Both images are built from the same scenario-lab commit (tags `latest` and the commit SHA)
-by its `Publish images` workflow.
+Each repository publishes its image (tags `latest` and the commit SHA): scenario-lab by its
+`Publish images` workflow, cj-frontend by `Publish image`. cj-frontend starts from the
+pipeline's runtime image `ghcr.io/ondrejman/coinjoin-pipeline-runtime`, pinned by digest to
+a commit whose tests passed; Dependabot in cj-frontend proposes each newer one. It holds
+nothing of the Lab: the Lab sends its program with every request, as it does over SSH, so
+`LAB_TAG` and `FRONTEND_TAG` in `.env` can change independently.
 
 ## What you need
 
@@ -37,7 +41,8 @@ cp site/site.example.json site/site.json
 
 In `.env` set your login, home, principal and kubeconfig. In `site/site.json` keep only
 the keys you change (for example `metacentrum.artifactUri`, `profile`, `secret`,
-`namespace`, `credentialsFile`, `kubeconfig`, `principal`, and the `mainnet` URIs). Unknown keys
+`namespace`, `principal`, and the `mainnet` URIs). `credentialsFile` and `kubeconfig` are
+required: the frontend links the secrets there and does not start without them. Unknown keys
 stop the Lab at startup.
 
 ```bash
@@ -56,8 +61,9 @@ docker compose pull && docker compose up -d
 ```
 
 Recreating `cj-frontend` stops the runs it is driving (their Kubernetes and PBS jobs go
-on, but nothing submits their next stages), so update between runs. A run records the
-image digests it used in its `research_manifest.json`, whatever the tag.
+on, but nothing submits their next stages), so update between runs. A run's
+`research_manifest.json` records the pipeline commit that drove it (`pipeline_source`) and
+the digests of the stage images, whatever the tags.
 
 ## Notes
 

@@ -8,7 +8,7 @@ name: coinjoin-lab
 
 services:
   lab:
-    image: ghcr.io/ondrejman/scenario-lab:${TAG:-latest}
+    image: ghcr.io/ondrejman/scenario-lab:${LAB_TAG:-latest}
     restart: unless-stopped
     # coinjoin-pipeline's k3d tests stop every other running container unless labelled.
     labels:
@@ -42,7 +42,7 @@ services:
 
   # The MetaCentrum frontend's role: S3, Kubernetes (the emulation Job) and PBS (the analyses).
   frontend:
-    image: ghcr.io/ondrejman/cj-frontend:${TAG:-latest}
+    image: ghcr.io/ondrejman/cj-frontend:${FRONTEND_TAG:-latest}
     container_name: ${CJ_FRONTEND_CONTAINER:-cj-frontend}
     restart: unless-stopped
     labels:
@@ -57,7 +57,8 @@ services:
       CJ_FRONTEND_UID: "1000"
       CJ_FRONTEND_GID: "1000"
       CJ_PBS_SERVER: ${CJ_PBS_SERVER:-pbs-m1.metacentrum.cz}
-      LAB_SITE_CONFIG: ${LAB_SITE_FILE:+/workspace/site/${LAB_SITE_FILE}}
+      # Its metacentrum.credentialsFile and metacentrum.kubeconfig say where the secrets go.
+      CJ_SITE_CONFIG: ${LAB_SITE_FILE:+/workspace/site/${LAB_SITE_FILE}}
     volumes:
       - ${S3_CREDENTIALS_DIR:-~/.aws}:/secrets/aws:ro
       - type: bind
