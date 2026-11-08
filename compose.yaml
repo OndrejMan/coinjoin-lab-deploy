@@ -67,7 +67,13 @@ services:
         read_only: true
         bind:
           create_host_path: false
-      - ${KRB5_CONFIG_FILE:-/etc/krb5.conf}:/etc/krb5.conf:ro
+      # Public MetaCentrum realm settings are bundled; no host Kerberos setup is needed.
+      - type: bind
+        source: ${KRB5_CONFIG_FILE:-./config/krb5.conf}
+        target: /etc/krb5.conf
+        read_only: true
+        bind:
+          create_host_path: false
       - ./site:/workspace/site:ro
       - frontend-ticket:/krb
       - frontend-home:${CJ_FRONTEND_HOME}

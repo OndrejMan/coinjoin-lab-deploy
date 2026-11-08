@@ -3,6 +3,10 @@
 Runs the Scenario Lab of the CoinJoin analysis pipeline on your machine, from published
 images only. No source checkout is needed.
 
+**New user? Follow the [complete installation guide](GETTING_STARTED.md).** It covers
+account and storage preparation, every configuration file, credentials on the local
+machine and PBS nodes, sign-in, a first run, notebooks, and troubleshooting.
+
 | Service                    | Image                            | What it does                                                                                                                                  |
 | -------------------------- | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | `lab`                      | `ghcr.io/ondrejman/scenario-lab` | the web page: scenarios, runs, results; reads S3 itself                                                                                       |
@@ -12,7 +16,7 @@ Each repository publishes its image (tags `latest` and the commit SHA): scenario
 `Publish images` workflow, cj-frontend by `Publish image`. cj-frontend starts from the
 pipeline's runtime image `ghcr.io/ondrejman/coinjoin-pipeline-runtime`, pinned by digest to
 a commit whose tests passed; Dependabot in cj-frontend proposes each newer one. It holds
-nothing of the Lab: the Lab sends its program with every request, as it does over SSH, so
+nothing of the Lab: the Lab sends its program with every request, so
 `LAB_TAG` and `FRONTEND_TAG` in `.env` can change independently.
 
 ## What you need
@@ -29,8 +33,14 @@ On this machine:
 
 - Docker with Compose, IPv6 connectivity (MetaCentrum's PBS server has no IPv4 address),
 - `~/.aws/credentials` with the S3 key (the profile named in the site file),
-- the kubeconfig, `/etc/krb5.conf` with the `META` realm,
+- the kubeconfig,
 - access to the images: `docker login ghcr.io` with a token that can read packages.
+
+The frontend image contains the Kerberos client; this repository supplies its public
+MetaCentrum realm configuration in `config/krb5.conf`. No Kerberos installation or
+`/etc/krb5.conf` setup is needed on your machine. To use a custom configuration, set
+`KRB5_CONFIG_FILE` in `.env` to its path. Passwords and tickets are not part of this file;
+sign in inside the container with `cj-kinit` as shown below.
 
 ## Start
 
@@ -106,8 +116,6 @@ should not have any.
 
 - The Lab's page has no login. `LAB_BIND` stays `127.0.0.1` unless a proxy with
   authentication stands in front of it.
-- Only the frontend container mode is available here; the MetaCentrum frontend over SSH
-  needs the Lab's host bridge (scenario-lab repository).
 - Data lives in Docker volumes: `lab-runs` (the Lab's run records), `lab-downloads`
   (downloaded runs), `frontend-home` (the frontend's run directories), `frontend-runs` (the
   pipeline's run directories), `frontend-ticket`.

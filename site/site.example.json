@@ -8,7 +8,6 @@
     "secret": "coinjoin-s3-credentials",
     "credentialsFile": "/storage/brno2/home/xman/.aws/credentials",
     "profile": "coinjoin",
-    "sshHost": "meta",
     "principal": "xman@META"
   },
   "mainnet": {
