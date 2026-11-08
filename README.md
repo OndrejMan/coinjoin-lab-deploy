@@ -65,6 +65,26 @@ on, but nothing submits their next stages), so update between runs. A run's
 `research_manifest.json` records the pipeline commit that drove it (`pipeline_source`) and
 the digests of the stage images, whatever the tags.
 
+## A pipeline checkout instead of the image's copy
+
+The frontend runs the pipeline from its sources, so a checkout mounted over the image's
+copy takes effect at once, without a build. Put this in `compose.override.yaml` beside
+`compose.yaml` (Compose reads it by itself):
+
+```yaml
+services:
+  frontend:
+    volumes:
+      - ../coinjoin-pipeline:/workspace/coinjoin-pipeline
+```
+
+The checkout must be readable by uid 1000; the run directories stay in the `frontend-runs`
+volume, which is mounted over its `coinjoin-runs`. The image carries the dependencies of its
+pinned pipeline: a checkout that needs another Python package needs a cj-frontend built on
+that checkout (cj-frontend's README). `research_manifest.json` then records the checkout's
+commit and whether it had uncommitted changes (`pipeline_source.dirty`); runs you report
+should not have any.
+
 ## Notes
 
 - The Lab's page has no login. `LAB_BIND` stays `127.0.0.1` unless a proxy with

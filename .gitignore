@@ -1,3 +1,4 @@
 .env
 site/*.json
 !site/site.example.json
+compose.override.yaml
