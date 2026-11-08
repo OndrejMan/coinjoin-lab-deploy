@@ -54,6 +54,23 @@ docker exec -it cj-frontend cj-kinit
 until its renewal limit (7 days), after which you run `cj-kinit` again. The Lab is at
 http://127.0.0.1:5173.
 
+## Jupyter on MetaCentrum
+
+Select the frontend container in the Lab and open **Notebook over the index** from
+Mainnet. The notebook is a separate PBS job; the index is mounted read-only. Opening
+Jupyter goes through the Lab's socket to `cj-frontend`, which makes an SSH tunnel
+directly to the allocated node. It uses the same container Kerberos ticket obtained
+with `cj-kinit`. The compute node must be directly reachable and permit Kerberos SSH
+authentication and port forwarding.
+
+Saved notebooks live in the real MetaCentrum shared home. The optional initial file
+and live connection metadata are handed off through private objects in the run's
+`.notebook/` S3 prefix, checked against the current PBS job. The local `frontend-home`
+volume is not a mount of remote storage. HTTP and kernel WebSocket traffic stay behind the Lab's
+scoped cookie; no additional port is published. Closing the notebook tab leaves the
+PBS job running until stopped or its walltime expires. Both the Lab and frontend images
+and the pipeline runtime must include the notebook container/S3 handoff support.
+
 ## Updating
 
 ```bash
