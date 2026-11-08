@@ -73,6 +73,8 @@ services:
       - frontend-home:${CJ_FRONTEND_HOME}
       - frontend-lab-scenarios:/workspace/coinjoin-pipeline/scenarios/lab
       - frontend-lab-examples:/workspace/coinjoin-pipeline/examples/lab
+      # The pipeline's run directories, so an image update keeps them.
+      - frontend-runs:/workspace/coinjoin-pipeline/coinjoin-runs
       - frontend-socket:/run/cj-frontend
 
 volumes:
@@ -82,4 +84,5 @@ volumes:
   frontend-home:
   frontend-lab-scenarios:
   frontend-lab-examples:
+  frontend-runs:
   frontend-socket:

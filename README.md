@@ -72,4 +72,5 @@ the digests of the stage images, whatever the tags.
 - Only the frontend container mode is available here; the MetaCentrum frontend over SSH
   needs the Lab's host bridge (scenario-lab repository).
 - Data lives in Docker volumes: `lab-runs` (the Lab's run records), `lab-downloads`
-  (downloaded runs), `frontend-home` (the frontend's run directories), `frontend-ticket`.
+  (downloaded runs), `frontend-home` (the frontend's run directories), `frontend-runs` (the
+  pipeline's run directories), `frontend-ticket`.
