@@ -325,8 +325,7 @@ reported access or configuration error before launching an emulation.
 ## 9. Verify access and run a small experiment
 
 In the Lab's **Settings**, select **Frontend container** and your Kubernetes
-namespace. The current label may mention `vm207`; in this deployment it refers to
-the `cj-frontend` container on your own computer. Keep this frontend selected for
+namespace. The frontend container is the `cj-frontend` container on your own computer. Keep this frontend selected for
 the following steps.
 
 Save the namespace setting and resolve any permission errors. Check the Lab's
