@@ -153,6 +153,7 @@ Replace the example contents with your own settings. A complete example is:
   "metacentrum": {
     "checkout": "~/coinjoin-pipeline",
     "namespace": "alice-coinjoin-ns",
+    "namespaces": ["alice-coinjoin-ns", "alice-test-ns"],
     "kubeconfig": "/storage/brno2/home/alice/.kube/coinjoin.yaml",
     "artifactUri": "s3://alice-coinjoin/runs",
     "endpoint": "https://s3.cl4.du.cesnet.cz",
@@ -195,6 +196,8 @@ The configuration files have different purposes:
 | `site: metacentrum.credentialsFile` | S3 credentials path used inside the frontend and on remote PBS nodes. |
 | `site: metacentrum.artifactUri` | Root of emulation/analysis runs in your S3 bucket. |
 | `site: metacentrum.secret` | Existing Kubernetes Secret used by emulation uploaders. |
+| `site: metacentrum.namespace` | Kubernetes namespace that new runs use until Settings changes it. |
+| `site: metacentrum.namespaces` | Namespaces that Settings offers to choose from; any other can still be typed in. |
 | `site: mainnet.*` | Your mainnet storage paths and S3 prefixes. These are not derived from the login. |
 
 `checkout` and `scanScript` resolve to the pipeline shipped in the frontend image.

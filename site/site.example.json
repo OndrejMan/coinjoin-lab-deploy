@@ -2,6 +2,9 @@
   "metacentrum": {
     "checkout": "~/coinjoin-pipeline",
     "namespace": "alice-coinjoin-ns",
+    "namespaces": [
+      "alice-coinjoin-ns"
+    ],
     "kubeconfig": "/storage/brno2/home/alice/.kube/coinjoin.yaml",
     "artifactUri": "s3://alice-coinjoin/runs",
     "endpoint": "https://s3.cl4.du.cesnet.cz",
