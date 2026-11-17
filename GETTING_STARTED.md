@@ -382,7 +382,10 @@ Save your notebook in JupyterLab. The default notebook directory is under your r
 MetaCentrum home (`coinjoin-notebooks/<run-id>`); a custom notebook directory must
 already exist on shared storage. Closing the browser tab does not stop the PBS job.
 Use the Lab's stop action when finished; PBS also stops it when walltime expires.
-Saved files persist, while the in-memory Python session ends with the job.
+When the job ends it uploads the saved files to the run's `blocksci-notebooks_data`
+in S3 and, once that copy is verified, removes the default directory from your home;
+a custom directory stays. The Lab's **Notebooks** page opens the uploaded files as
+text and can start a new job from one. The in-memory Python session ends with the job.
 
 ## Daily use, updates, and retained data
 
