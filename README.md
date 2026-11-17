@@ -49,11 +49,11 @@ cp .env.example .env
 cp site/site.example.json site/site.json
 ```
 
-In `.env` set your login, home, principal and kubeconfig. In `site/site.json` keep only
-the keys you change (for example `metacentrum.artifactUri`, `profile`, `secret`,
-`namespace`, `principal`, and the `mainnet` URIs). `credentialsFile` and `kubeconfig` are
-required: the frontend links the secrets there and does not start without them. Unknown keys
-stop the Lab at startup.
+In `.env` set your login, home, principal and kubeconfig. In `site/site.json` replace every
+value of the example account `alice` with your own (bucket, namespace, home paths,
+principal, and the `mainnet` URIs). Every key is required and nothing is inherited: the
+images hold no account of their own, so a missing or unknown key stops the Lab at startup
+with a message that names it.
 
 ```bash
 docker compose up -d

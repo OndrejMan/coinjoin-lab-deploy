@@ -74,7 +74,8 @@ cp site/site.example.json site/site.json
 ```
 
 Private repository access must already be granted to your GitHub account. `.env`,
-`site/site.json`, and `compose.override.yaml` are ignored by Git.
+`site/site.json`, and `compose.override.yaml` are ignored by Git. The example site file
+names the fictional account `alice`; every value in it is yours to replace.
 
 ## 3. Save your local S3 credentials and kubeconfig
 
@@ -158,6 +159,7 @@ Replace the example contents with your own settings. A complete example is:
     "secret": "coinjoin-s3-credentials",
     "credentialsFile": "/storage/brno2/home/alice/.aws/credentials",
     "profile": "coinjoin",
+    "sshHost": "meta",
     "principal": "alice@META"
   },
   "mainnet": {
@@ -200,10 +202,11 @@ This guide uses **Frontend container** throughout. Keep both principal settings
 consistent: `.env: CJ_KERBEROS_PRINCIPAL` and
 `site: metacentrum.principal`.
 
-Unknown site keys are rejected. Omitted keys inherit the application's defaults,
-which include the author's account and storage; replace all account-specific values
-instead of accidentally inheriting them. No source checkout or container rebuild
-is needed to supply a different site file.
+Every key is required and nothing is inherited: the images hold no account or storage
+of their own. A missing file, a missing or unknown key and a value that is not a string
+stop the Lab at startup with a message that names it. `sshHost` is used only by the SSH
+frontend, which this deployment does not run; keep the example's value. No source
+checkout or container rebuild is needed to supply a different site file.
 
 ## 6. Start the containers and sign in
 
