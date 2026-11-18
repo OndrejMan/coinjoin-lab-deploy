@@ -81,6 +81,20 @@ scoped cookie; no additional port is published. Closing the notebook tab leaves 
 PBS job running until stopped or its walltime expires. Both the Lab and frontend images
 and the pipeline runtime must include the notebook container/S3 handoff support.
 
+## Agents (MCP)
+
+The Lab serves its MCP endpoint itself, at `/mcp` of the page's port, so there is nothing
+else to start. It answers only when addressed as `127.0.0.1` or `localhost` and has no
+login. Connect Claude Code with:
+
+```bash
+claude mcp add --transport http -s user scenario-lab http://127.0.0.1:5173/mcp
+```
+
+Tools that save a file (`run_archive`, `analysis_graph_file`) write into the `mcp-files`
+volume, or into the directory of this machine named by `LAB_MCP_FILES_DIR`, which is then
+mounted at its own path; a path outside it is refused.
+
 ## Updating
 
 ```bash

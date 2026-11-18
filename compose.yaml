@@ -30,7 +30,11 @@ services:
       LAB_EXPLORER_SOURCE: /workspace/coinjoin-explorer/coinjoin-analysis/src/cj_browser
       LAB_RUNS_DIR: /workspace/lab-runs
       LAB_NOTIFY_URL: ${LAB_NOTIFY_URL:-}
+      # Agents reach the Lab's MCP endpoint at http://127.0.0.1:${LAB_PORT}/mcp; its tools save
+      # files only here: a directory of this machine at its own path, else the volume.
+      LAB_MCP_FILES_DIR: ${LAB_MCP_FILES_DIR:-/workspace/mcp-files}
     volumes:
+      - ${LAB_MCP_FILES_DIR:-mcp-files}:${LAB_MCP_FILES_DIR:-/workspace/mcp-files}
       - ${S3_CREDENTIALS_DIR:-~/.aws}:/workspace/aws:ro
       - ./site:/workspace/site:ro
       - lab-runs:/workspace/lab-runs
@@ -84,6 +88,7 @@ services:
       - frontend-socket:/run/cj-frontend
 
 volumes:
+  mcp-files:
   lab-runs:
   lab-downloads:
   frontend-ticket:
