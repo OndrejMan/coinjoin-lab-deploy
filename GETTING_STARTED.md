@@ -176,6 +176,7 @@ Replace the example contents with your own settings. A complete example is:
     "multijob": "brno",
     "blocksUri": "s3://alice-coinjoin/bitcoin-mainnet/blocks",
     "dumplingsUri": "s3://alice-coinjoin/bitcoin-mainnet/dumplings",
+    "explorerUri": "s3://alice-coinjoin/bitcoin-mainnet/explorer",
     "scanScript": "~/coinjoin-pipeline/scripts/metacentrum_mainnet_coinjoin_scan.py"
   }
 }

@@ -54,6 +54,9 @@ value of the example account `alice` with your own (bucket, namespace, home path
 principal, and the `mainnet` URIs). Every key is required and nothing is inherited: the
 images hold no account of their own, so a missing or unknown key stops the Lab at startup
 with a message that names it.
+CoinJoin Explorer comes inside the Lab image: the Lab renders the pages of emulated runs with
+it and sends it with every mainnet job that renders Explorer pages, so neither this machine
+nor the frontend needs a checkout, and a newer Explorer arrives with the Lab image.
 
 ```bash
 docker compose up -d
