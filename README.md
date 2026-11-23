@@ -6,6 +6,8 @@ images only. No source checkout is needed.
 **New user? Follow the [complete installation guide](GETTING_STARTED.md).** It covers
 account and storage preparation, every configuration file, credentials on the local
 machine and PBS nodes, sign-in, a first run, notebooks, and troubleshooting.
+[ARCHITECTURE.md](ARCHITECTURE.md) shows how the containers, their volumes and the
+MetaCentrum services fit together.
 
 | Service                    | Image                            | What it does                                                                                                                                  |
 | -------------------------- | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |

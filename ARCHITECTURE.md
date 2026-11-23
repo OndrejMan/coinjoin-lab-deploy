@@ -1,0 +1,143 @@
+# Architecture of a deployment
+
+Updated 2026-11-23, from this repository's `compose.yaml`, cj-frontend's `Dockerfile` and
+`run.sh`, and coinjoin-pipeline's `docs/architecture.md`. It shows what runs where, what each
+container mounts, and which images the frontend starts on MetaCentrum.
+
+## Who talks to whom
+
+```mermaid
+flowchart LR
+  user["Browser or agent (MCP)"]
+  subgraph host["This machine: docker compose"]
+    lab["lab (scenario-lab)<br/>UI, API, MCP"]
+    fe["frontend (cj-frontend)<br/>cjp, kubectl, qsub, s5cmd<br/>network: host"]
+  end
+  subgraph meta["MetaCentrum and CESNET"]
+    s3[("CESNET S3<br/>run prefixes, index, logs")]
+    k8s["Kubernetes namespace<br/>emulation Job"]
+    pbs["PBS<br/>analysis jobs under Apptainer"]
+  end
+  ghcr[("ghcr.io/ondrejman")]
+  user -->|"HTTP :5173, /mcp"| lab
+  lab -->|"Unix socket frontend.sock"| fe
+  lab -->|"s5cmd: list, read, download"| s3
+  fe -->|"s5cmd: exporters, markers"| s3
+  fe -->|"kubectl apply, probe"| k8s
+  fe -->|"qsub, qstat, qdel (Kerberos)"| pbs
+  k8s -->|"uploader sync"| s3
+  pbs <-->|"inputs, outputs, markers"| s3
+  ghcr -.->|"docker pull"| host
+  ghcr -.->|"image pull"| k8s
+  ghcr -.->|"docker:// in Apptainer"| pbs
+```
+
+- **Browser or agent → lab.** The page and the MCP endpoint `/mcp` share one port, bound to
+  `127.0.0.1` by default.
+- **lab → frontend.** An owner-only Unix socket in the shared `frontend-socket` volume. Each
+  request carries the Lab's program (`server/frontend_remote.py` with the site constants) and
+  the operation; the frontend runs it as `python3 -c` and returns its JSON line. The frontend
+  image therefore holds nothing of the Lab.
+- **lab → S3.** Run listing, run files and downloads go straight from the Lab with its own
+  `s5cmd` and `~/.aws/credentials`. The frontend never relays run data.
+- **frontend → MetaCentrum.** S3 with `s5cmd`, Kubernetes with `kubectl` and the namespace's
+  kubeconfig, PBS with the OpenPBS client and the container's Kerberos ticket (`cj-kinit`,
+  renewed hourly). `network: host` because the PBS server answers only over IPv6.
+- **Kubernetes → S3 → PBS.** The stages hand data to each other only through the run's S3
+  prefix. A PBS node sees no shared run directory: each job downloads its inputs, runs its
+  image under Apptainer, uploads its outputs and a `done` or `failed` marker.
+- **Images.** Docker on this machine pulls `scenario-lab` and `cj-frontend`. The pipeline pins
+  every stage image to its registry digest at submission, so the jobs run `name@sha256:`.
+- **Jupyter.** A notebook is its own PBS job. The frontend opens an SSH tunnel with its ticket
+  directly to the compute node and relays HTTP and WebSocket traffic through the same socket.
+
+## Mounts and volumes
+
+### lab: `ghcr.io/ondrejman/scenario-lab`, port `${LAB_BIND}:${LAB_PORT}` → 5173
+
+| In the container | Source | Holds |
+|---|---|---|
+| `/workspace/lab-runs` | volume `lab-runs` | drafts, launched run records, queue, settings, PBS usage |
+| `/workspace/metacentrum-data` | volume `lab-downloads` | downloaded runs |
+| `/workspace/aws` | host `${S3_CREDENTIALS_DIR:-~/.aws}`, read-only | S3 key |
+| `/workspace/site` | host `./site`, read-only | `site.json` |
+| `${LAB_MCP_FILES_DIR}` | volume `mcp-files`, or that host directory | files saved by MCP tools |
+| `/workspace/scenario-lab/.frontend-container` | volume `frontend-socket` | socket to the frontend |
+
+In the image: the scenario catalogue of coinjoin-scenarios without `results/`, CoinJoin
+Explorer, `s5cmd`, Python for the scenario generator.
+
+### frontend: `ghcr.io/ondrejman/cj-frontend`, `network_mode: host`
+
+| In the container | Source | Holds |
+|---|---|---|
+| `/secrets/aws` | host `${S3_CREDENTIALS_DIR:-~/.aws}`, read-only | S3 key, linked to the site's `metacentrum.credentialsFile` |
+| `/secrets/kube/kubeconfig.yaml` | host `${KUBECONFIG_FILE}`, read-only | namespace kubeconfig, linked to `metacentrum.kubeconfig` |
+| `/etc/krb5.conf` | host `${KRB5_CONFIG_FILE:-./config/krb5.conf}`, read-only | MetaCentrum realm |
+| `/workspace/site` | host `./site`, read-only | `site.json` |
+| `/krb` | volume `frontend-ticket` | Kerberos ticket and renewal record |
+| `${CJ_FRONTEND_HOME}` | volume `frontend-home` | the frontend's home: the Lab's run directories |
+| `/workspace/coinjoin-pipeline/scenarios/lab` | volume `frontend-lab-scenarios` | scenarios the Lab saves per run |
+| `/workspace/coinjoin-pipeline/examples/lab` | volume `frontend-lab-examples` | experiment files the Lab saves per run |
+| `/workspace/coinjoin-pipeline/coinjoin-runs` | volume `frontend-runs` | the pipeline's run directories |
+| `/run/cj-frontend` | volume `frontend-socket` | the socket it serves |
+
+In the image: `coinjoin-pipeline-runtime` pinned by digest (Python 3.12, the pipeline and its
+dependencies in `/workspace/coinjoin-pipeline`), the OpenPBS 23.06.06 client with GSS,
+`kubectl`, `s5cmd`, the Kerberos client and OpenSSH.
+
+## What the frontend starts on MetaCentrum
+
+```mermaid
+flowchart TB
+  fe["cj-frontend"]
+  subgraph job["Kubernetes Job: one pod, shared emptyDir"]
+    pre["prefix-preflight (init)<br/>coinjoin-pipeline-uploader"]
+    ctl["controller<br/>emulator-manager"]
+    up["uploader<br/>coinjoin-pipeline-uploader"]
+  end
+  subgraph engine["Engine pods created by the controller"]
+    btc["btc-node<br/>regtest bitcoind"]
+    was["Wasabi<br/>wasabi-backend, wasabi-coordinator,<br/>wasabi-client per wallet"]
+    jm["JoinMarket<br/>irc-server, joinmarket-client-server"]
+  end
+  s3[("S3 run prefix")]
+  subgraph pbs["PBS jobs under Apptainer"]
+    bs["blocksci-complete<br/>blocksci, -parse, -analyze"]
+    ca["coinjoin-analysis"]
+    cm["coinjoin-mappings-enumerator,<br/>coinjoin-mappings-sake"]
+    ur["unified-report<br/>python:3.12-slim, exporters from S3"]
+  end
+  fe -->|"kubectl apply"| job
+  ctl --> engine
+  up -->|"sync, then .k8s/upload.done"| s3
+  fe -->|"qsub, depend=afterok"| pbs
+  s3 <--> pbs
+```
+
+The Job also owns its ServiceAccount, ConfigMap with the scenario, Role, RoleBinding and the
+run's temporary S3 Secret, so deleting it removes them. The stage graph:
+
+```text
+kubernetes-emulation ─┬─ coinjoin-analysis ─┬─ coinjoin-mappings ─┐
+  (Kubernetes Job)    │                     └─────────────────────┤
+                      └─ blocksci … ──────────────────────────────┴─ unified-report
+```
+
+The mainnet synchronization is a separate chain of up to six PBS jobs (restore, producer with
+Bitcoin Core and Dumplings, BlockSci, checkpoint, pack, clear) that shares no data with the
+emulation runs.
+
+## The development setup on the author's machine
+
+`scenario-lab/compose.yaml` runs the same two containers from checkouts instead of published
+images:
+
+- the Lab is built locally (`target: dev`) with the whole checkout mounted, and
+  `../lab-runs` and `../metacentrum-data` are host directories instead of volumes;
+- `../coinjoin-scenarios` and Explorer's `cj_browser` are mounted read-only instead of baked in;
+- the socket is the host directory `./.frontend-container`, and `./.frontend-bridge` adds the
+  SSH bridge to a real MetaCentrum frontend as a second transport;
+- cj-frontend is built from `../cj-frontend` on `coinjoin-pipeline-runtime:local`, mounts the
+  live `../coinjoin-pipeline` checkout and the host's `/etc/krb5.conf`, and has no
+  `frontend-runs` volume, so run directories land in the checkout's `coinjoin-runs/`.
