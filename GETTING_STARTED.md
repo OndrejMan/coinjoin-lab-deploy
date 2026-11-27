@@ -409,10 +409,11 @@ text and can start a new job from one. The in-memory Python session ends with th
 - `docker compose down` stops the local deployment. It does not automatically
   cancel Kubernetes/PBS work. Named volumes retain run records, downloads, the
   frontend home, and tickets; do not add `--volumes` when you want to keep them.
-- Mainnet synchronization normally empties its working multijob dataset after
-  backups are complete; disable that option if you intend to read the retained
-  synchronization copy. Multijob is temporary storage; S3 backups are the recovery
-  source. Do not remove evidence or backups as part of an application update.
+- Mainnet synchronization keeps its working dataset on the multijob by default, so
+  later jobs can read the retained copy. Turn on **Empty the multijob after the
+  synchronization** to clear it once the backups are complete. Multijob is temporary
+  storage either way; S3 backups are the recovery source. Do not remove evidence or
+  backups as part of an application update.
 
 ## Troubleshooting
 
