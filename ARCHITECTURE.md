@@ -10,7 +10,10 @@ container mounts, and which images the frontend starts on MetaCentrum.
 flowchart LR
   user["Browser or agent (MCP)"]
   subgraph host["This machine: docker compose"]
-    lab["lab (scenario-lab)<br/>UI, API, MCP"]
+    subgraph lab["lab (scenario-lab)"]
+      ui["UI, API, MCP"]
+      explorer["CoinJoin Explorer<br/>local regtest export · mainnet HTML viewer"]
+    end
     fe["frontend (cj-frontend)<br/>cjp, kubectl, qsub, s5cmd<br/>network: host"]
   end
   subgraph meta["MetaCentrum and CESNET"]
@@ -19,9 +22,11 @@ flowchart LR
     pbs["PBS<br/>analysis jobs under Apptainer"]
   end
   ghcr[("ghcr.io/ondrejman")]
-  user -->|"HTTP :5173, /mcp"| lab
-  lab -->|"Unix socket frontend.sock"| fe
-  lab -->|"s5cmd: list, read, download"| s3
+  user -->|"HTTP :5173, /mcp"| ui
+  ui --> explorer
+  ui -->|"Unix socket frontend.sock"| fe
+  ui -->|"s5cmd: list, read, download"| s3
+  s3 -->|"regtest analysis or mainnet HTML"| explorer
   fe -->|"s5cmd: exporters, markers"| s3
   fe -->|"kubectl apply, probe"| k8s
   fe -->|"qsub, qstat, qdel (Kerberos)"| pbs
@@ -40,6 +45,10 @@ flowchart LR
   image therefore holds nothing of the Lab.
 - **lab → S3.** Run listing, run files and downloads go straight from the Lab with its own
   `s5cmd` and `~/.aws/credentials`. The frontend never relays run data.
+- **CoinJoin Explorer.** Its `cj_browser` sources ship in the Lab image. The Lab renders
+  regtest pages from the local `coinjoin_tx_info.json`, downloading the analysis from S3
+  when needed. For mainnet, the Lab ships those sources with the Dumplings baseline job
+  on PBS and serves the finished pages after downloading them from S3.
 - **frontend → MetaCentrum.** S3 with `s5cmd`, Kubernetes with `kubectl` and the namespace's
   kubeconfig, PBS with the OpenPBS client and the container's Kerberos ticket (`cj-kinit`,
   renewed hourly). `network: host` because the PBS server answers only over IPv6.
