@@ -42,10 +42,11 @@ to create one.
 
 ## 2. Prepare your computer
 
-Use a Linux x86-64 machine with Docker Engine and the Docker Compose plugin. The
-current frontend image downloads amd64 tools; this guide does not establish support
-for ARM/Apple Silicon or Docker Desktop on Windows/macOS. The frontend uses host
-networking and needs IPv6 connectivity to the configured MetaCentrum PBS server.
+Use a Linux machine with Docker Engine and the Docker Compose plugin. The Lab and
+frontend images are published for x86-64 (`amd64`) and ARM (`arm64`); a tag published
+before both architectures existed may hold only `amd64`. This guide does not establish
+support for Docker Desktop on Windows/macOS. The frontend uses host networking and needs
+IPv6 connectivity to the configured MetaCentrum PBS server.
 
 Check your Docker installation:
 
