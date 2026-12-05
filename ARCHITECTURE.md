@@ -51,7 +51,14 @@ flowchart LR
   on PBS and serves the finished pages after downloading them from S3.
 - **frontend → MetaCentrum.** S3 with `s5cmd`, Kubernetes with `kubectl` and the namespace's
   kubeconfig, PBS with the OpenPBS client and the container's Kerberos ticket (`cj-kinit`,
-  renewed hourly). `network: host` because the PBS server answers only over IPv6.
+  renewed hourly). `network: host` because the PBS server answers only over IPv6. The
+  frontend only submits and asks: nothing of a run lives in it.
+- **PBS jobs that work for the Lab.** A run is driven by its **conductor job** and the
+  experiment queue by the **queue job**, both in the site's `conductorQueue` (`oven`) and
+  both on the node with its own Python, `s5cmd` and PBS client and MetaCentrum's modules for
+  `kubectl` and Node.js (the site's `conductorModules`, `queueModules`), with the ticket PBS
+  gives the job. So a
+  launched run and a started queue go on while this machine is off.
 - **Kubernetes → S3 → PBS.** The stages hand data to each other only through the run's S3
   prefix. A PBS node sees no shared run directory: each job downloads its inputs, runs its
   image under Apptainer, uploads its outputs and a `done` or `failed` marker.
@@ -66,7 +73,7 @@ flowchart LR
 
 | In the container | Source | Holds |
 |---|---|---|
-| `/workspace/lab-runs` | volume `lab-runs` | drafts, launched run records, queue, settings, PBS usage |
+| `/workspace/lab-runs` | volume `lab-runs` | drafts, launched run records, settings, PBS usage (the queue is in S3) |
 | `/workspace/metacentrum-data` | volume `lab-downloads` | downloaded runs |
 | `/workspace/aws` | host `${S3_CREDENTIALS_DIR:-~/.aws}`, read-only | S3 key |
 | `/workspace/site` | host `./site`, read-only | `site.json` |
@@ -117,12 +124,28 @@ flowchart TB
     cm["coinjoin-mappings-enumerator,<br/>coinjoin-mappings-sake"]
     ur["unified-report<br/>python:3.12-slim, exporters from S3"]
   end
-  fe -->|"kubectl apply"| job
+  subgraph oven["PBS queue oven: node tools and MetaCentrum modules"]
+    cond["conductor job<br/>cjp run --drive, one per run"]
+    queue["queue job<br/>the Lab's experiment queue"]
+  end
+  fe -->|"bundle to S3, qsub"| cond
+  fe -->|"bundle to S3, qsub"| queue
+  queue -->|"launches queued runs"| cond
+  cond -->|"kubectl apply"| job
   ctl --> engine
   up -->|"sync, then .k8s/upload.done"| s3
-  fe -->|"qsub, depend=afterok"| pbs
+  cond -->|"qsub, depend=afterok"| pbs
   s3 <--> pbs
+  s3 <-->|"state, commands, markers"| oven
 ```
+
+The frontend stages a run, uploads a bundle (the pipeline's source, the resolved experiment,
+the scenario) to `<run>/.pipeline/conductor/` and submits the conductor job; the job starts
+the emulation, waits for the upload and submits and watches the analyses, then writes a
+`done` or `failed` marker. A conductor that PBS killed leaves the run where it was and the
+Lab offers **Continue**. The queue job reads commands the Lab wrote to
+`lab-queue/<login>/` of the bucket, launches the queued drafts that fit the limit and the
+quota, writes the queue's state there and ends by itself when nothing is left to move.
 
 The Job also owns its ServiceAccount, ConfigMap with the scenario, Role, RoleBinding and the
 run's temporary S3 Secret, so deleting it removes them. The stage graph:
@@ -145,8 +168,7 @@ images:
 - the Lab is built locally (`target: dev`) with the whole checkout mounted, and
   `../lab-runs` and `../metacentrum-data` are host directories instead of volumes;
 - `../coinjoin-scenarios` and Explorer's `cj_browser` are mounted read-only instead of baked in;
-- the socket is the host directory `./.frontend-container`, and `./.frontend-bridge` adds the
-  SSH bridge to a real MetaCentrum frontend as a second transport;
+- the socket is the host directory `./.frontend-container`;
 - cj-frontend is built from `../cj-frontend` on `coinjoin-pipeline-runtime:local`, mounts the
   live `../coinjoin-pipeline` checkout and the host's `/etc/krb5.conf`, and has no
   `frontend-runs` volume, so run directories land in the checkout's `coinjoin-runs/`.
