@@ -17,7 +17,7 @@ services:
     ports:
       - "${LAB_BIND:-127.0.0.1}:${LAB_PORT:-5173}:5173"
     environment:
-      LAB_TRANSPORT: ssh
+      LAB_TRANSPORT: frontend
       # Unset, these come from the site file.
       ARTIFACT_URI: ${ARTIFACT_URI:-}
       S3_ENDPOINT_URL: ${S3_ENDPOINT_URL:-}

@@ -11,8 +11,10 @@
     "secret": "coinjoin-s3-credentials",
     "credentialsFile": "/storage/brno2/home/alice/.aws/credentials",
     "profile": "coinjoin",
-    "sshHost": "meta",
-    "principal": "alice@META"
+    "principal": "alice@META",
+    "conductorQueue": "oven",
+    "conductorModules": ["kubectl/1.22.2"],
+    "queueModules": ["node-js/22.11.0-gcc-10.2.1-dkhprr3", "kubectl/1.22.2"]
   },
   "mainnet": {
     "coreRoot": "/scratch/multijob-brno/alice/bitcoin-mainnet",

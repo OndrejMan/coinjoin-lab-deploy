@@ -160,8 +160,10 @@ Replace the example contents with your own settings. A complete example is:
     "secret": "coinjoin-s3-credentials",
     "credentialsFile": "/storage/brno2/home/alice/.aws/credentials",
     "profile": "coinjoin",
-    "sshHost": "meta",
-    "principal": "alice@META"
+    "principal": "alice@META",
+    "conductorQueue": "oven",
+    "conductorModules": ["kubectl/1.22.2"],
+    "queueModules": ["node-js/22.11.0-gcc-10.2.1-dkhprr3", "kubectl/1.22.2"]
   },
   "mainnet": {
     "coreRoot": "/scratch/multijob-brno/alice/bitcoin-mainnet",
@@ -208,9 +210,13 @@ consistent: `.env: CJ_KERBEROS_PRINCIPAL` and
 
 Every key is required and nothing is inherited: the images hold no account or storage
 of their own. A missing file, a missing or unknown key and a value that is not a string
-stop the Lab at startup with a message that names it. `sshHost` is used only by the SSH
-frontend, which this deployment does not run; keep the example's value. No source
-checkout or container rebuild is needed to supply a different site file.
+stop the Lab at startup with a message that names it. `conductorQueue` names the PBS
+queue of the two jobs that work for the Lab on MetaCentrum, the job that drives one run and
+the job that ticks the experiment queue (`oven`). Both run with the node's own Python,
+`s5cmd` and PBS client after loading MetaCentrum's environment modules: `conductorModules`
+(its `kubectl`) and `queueModules` (its Node.js and `kubectl`), so nothing is downloaded or
+converted on MetaCentrum and no image is needed there. No source checkout or container
+rebuild is needed to supply a different site file.
 
 ## 6. Start the containers and sign in
 
