@@ -29,7 +29,10 @@ On MetaCentrum:
 - a Kubernetes namespace on the e-INFRA Rancher cluster, and its kubeconfig,
 - a CESNET S3 bucket and an access key, also stored as a Secret in that namespace,
 - the S3 credentials file and the kubeconfig in your MetaCentrum home, at the paths you put
-  in the site file: PBS jobs read them there.
+  in the site file: PBS jobs read them there (the analyses the S3 key, the job that drives a
+  run also the kubeconfig),
+- access to the PBS queue named in the site file as `conductorQueue` (`oven`), where the
+  job that drives a run and the job that ticks the experiment queue run.
 
 On this machine:
 
@@ -106,8 +109,12 @@ mounted at its own path; a path outside it is refused.
 docker compose pull && docker compose up -d
 ```
 
-Recreating `cj-frontend` stops the runs it is driving (their Kubernetes and PBS jobs go
-on, but nothing submits their next stages), so update between runs. A run's
+Runs and the experiment queue do not live in these containers: each run is driven by a PBS
+job on MetaCentrum (its conductor), the queue by another, and both go on while the
+containers are recreated or this machine is off. Recreating `cj-frontend` interrupts only a
+submission in flight, open notebook tunnels and a re-analysis or mainnet synchronization it
+is waiting on. The same holds for a second installation over the same bucket and login: it
+shows the same queue and the same runs, and needs only its own `cj-kinit`. A run's
 `research_manifest.json` records the pipeline commit that drove it (`pipeline_source`) and
 the digests of the stage images, whatever the tags.
 

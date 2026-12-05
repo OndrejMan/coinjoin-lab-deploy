@@ -282,9 +282,9 @@ and Kubernetes Secret together.
 
 You perform this upload explicitly. The Lab does not copy credentials to or from
 MetaCentrum automatically. PBS jobs use the remote S3 file to download inputs and
-upload outputs. The remote kubeconfig is required by any job path that invokes
-Kubernetes; keeping the documented copies consistent supports the full setup.
-Kerberos access to PBS does not replace either file.
+upload outputs. The remote kubeconfig is required by the job that drives a run: it
+starts the emulation in Kubernetes from MetaCentrum, so that a run does not need this
+computer after it was launched. Kerberos access to PBS does not replace either file.
 
 ## 8. Create the Kubernetes S3 Secret
 
@@ -385,7 +385,7 @@ index, and RAM must fit the analysis you actually perform.
 Open the notebook link once its PBS job is running. Container notebook support must
 be present in the published Lab, frontend, and pipeline images you selected. The
 connection transport is documented in the README's [Jupyter section](README.md#jupyter-on-metacentrum).
-The assigned node must be reachable by the configured SSH transport and permit
+The assigned node must be reachable from this computer over SSH and permit
 your Kerberos login; a valid PBS ticket alone does not prove this network access.
 
 Save your notebook in JupyterLab. The default notebook directory is under your real
@@ -406,14 +406,18 @@ text and can start a new job from one. The in-memory Python session ends with th
   `docker exec --user 1000:1000 cj-frontend kdestroy`. This removes the ticket;
   it does not cancel already submitted remote jobs or close existing connections.
   Stop the relevant runs/notebooks separately before signing out.
-- Update between runs using `git pull`, `docker compose pull`, then
-  `docker compose up -d`. Recreating the frontend interrupts its orchestration;
-  remote jobs may continue without a local launcher to submit their next stages.
+- Update using `git pull`, `docker compose pull`, then `docker compose up -d`. Runs
+  and the experiment queue are PBS jobs on MetaCentrum and go on while the containers are
+  recreated, stopped or this computer is off; recreating the frontend only interrupts a
+  submission in flight, open notebook tunnels and a re-analysis or mainnet
+  synchronization it is waiting on.
 - After changing `.env` or `site/site.json`, recreate the services with
   `docker compose up -d --force-recreate`, between runs. The site configuration
   is loaded at startup.
-- `docker compose down` stops the local deployment. It does not automatically
-  cancel Kubernetes/PBS work. Named volumes retain run records, downloads, the
+- `docker compose down` stops the local deployment. It does not cancel
+  Kubernetes/PBS work: launched runs finish and queued drafts keep starting. Start the
+  containers again, here or on another computer with the same site file, to see or stop
+  them. Named volumes retain run records, downloads, the
   frontend home, and tickets; do not add `--volumes` when you want to keep them.
 - Mainnet synchronization keeps its working dataset on the multijob by default, so
   later jobs can read the retained copy. Turn on **Empty the multijob after the
