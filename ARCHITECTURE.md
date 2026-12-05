@@ -1,8 +1,9 @@
 # Architecture of a deployment
 
-Updated 2026-11-23, from this repository's `compose.yaml`, cj-frontend's `Dockerfile` and
-`run.sh`, and coinjoin-pipeline's `docs/architecture.md`. It shows what runs where, what each
-container mounts, and which images the frontend starts on MetaCentrum.
+Updated 2026-12-05, from this repository's `compose.yaml`, cj-frontend's `Dockerfile` and
+`run.sh`, the Lab's `server/frontend_remote.py` and coinjoin-pipeline's `docs/architecture.md`.
+It shows what runs where, what each container mounts, and which jobs and images run on
+MetaCentrum.
 
 ## Who talks to whom
 
@@ -18,6 +19,7 @@ flowchart LR
   end
   subgraph meta["MetaCentrum and CESNET"]
     s3[("CESNET S3<br/>run prefixes, index, logs")]
+    oven["PBS queue oven<br/>conductor job per run, queue job"]
     k8s["Kubernetes namespace<br/>emulation Job"]
     pbs["PBS<br/>analysis jobs under Apptainer"]
   end
@@ -27,9 +29,13 @@ flowchart LR
   ui -->|"Unix socket frontend.sock"| fe
   ui -->|"s5cmd: list, read, download"| s3
   s3 -->|"regtest analysis or mainnet HTML"| explorer
-  fe -->|"s5cmd: exporters, markers"| s3
-  fe -->|"kubectl apply, probe"| k8s
-  fe -->|"qsub, qstat, qdel (Kerberos)"| pbs
+  fe -->|"s5cmd: bundles, queue commands"| s3
+  fe -->|"qsub, qstat, qdel (Kerberos)"| oven
+  fe -->|"qsub: re-analyses, mainnet, notebooks"| pbs
+  fe -->|"kubectl: namespace checks"| k8s
+  oven -->|"kubectl apply"| k8s
+  oven -->|"qsub, depend=afterok"| pbs
+  oven <-->|"bundle, state, markers"| s3
   k8s -->|"uploader sync"| s3
   pbs <-->|"inputs, outputs, markers"| s3
   ghcr -.->|"docker pull"| host
@@ -54,11 +60,10 @@ flowchart LR
   renewed hourly). `network: host` because the PBS server answers only over IPv6. The
   frontend only submits and asks: nothing of a run lives in it.
 - **PBS jobs that work for the Lab.** A run is driven by its **conductor job** and the
-  experiment queue by the **queue job**, both in the site's `conductorQueue` (`oven`) and
-  both on the node with its own Python, `s5cmd` and PBS client and MetaCentrum's modules for
-  `kubectl` and Node.js (the site's `conductorModules`, `queueModules`), with the ticket PBS
-  gives the job. So a
-  launched run and a started queue go on while this machine is off.
+  experiment queue by the **queue job**, both in the site's `conductorQueue` (`oven`), with
+  the node's Python, `s5cmd` and PBS client, the site's modules for `kubectl` and Node.js,
+  and the ticket PBS gives the job. A launched run and a started queue therefore go on
+  while this machine is off.
 - **Kubernetes → S3 → PBS.** The stages hand data to each other only through the run's S3
   prefix. A PBS node sees no shared run directory: each job downloads its inputs, runs its
   image under Apptainer, uploads its outputs and a `done` or `failed` marker.
@@ -102,7 +107,7 @@ In the image: `coinjoin-pipeline-runtime` pinned by digest (Python 3.12, the pip
 dependencies in `/workspace/coinjoin-pipeline`), the OpenPBS 23.06.06 client with GSS,
 `kubectl`, `s5cmd`, the Kerberos client and OpenSSH.
 
-## What the frontend starts on MetaCentrum
+## What runs on MetaCentrum
 
 ```mermaid
 flowchart TB

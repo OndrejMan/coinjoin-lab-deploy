@@ -74,8 +74,7 @@ http://127.0.0.1:5173.
 
 ## Jupyter on MetaCentrum
 
-Select the frontend container in the Lab and open **Notebook over the index** from
-Mainnet. The notebook is a separate PBS job; the index is mounted read-only. Opening
+Open **Notebook over the index** from Mainnet. The notebook is a separate PBS job; the index is mounted read-only. Opening
 Jupyter goes through the Lab's socket to `cj-frontend`, which makes an SSH tunnel
 directly to the allocated node. It uses the same container Kerberos ticket obtained
 with `cj-kinit`. The compute node must be directly reachable and permit Kerberos SSH

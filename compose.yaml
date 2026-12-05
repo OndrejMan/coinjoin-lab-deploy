@@ -44,7 +44,8 @@ services:
     depends_on:
       - frontend
 
-  # The MetaCentrum frontend's role: S3, Kubernetes (the emulation Job) and PBS (the analyses).
+  # The MetaCentrum frontend's role: it submits the PBS jobs that drive runs and the queue,
+  # re-analyses, mainnet jobs and notebooks, and reads S3, Kubernetes and PBS state.
   frontend:
     image: ghcr.io/ondrejman/cj-frontend:${FRONTEND_TAG:-latest}
     container_name: ${CJ_FRONTEND_CONTAINER:-cj-frontend}

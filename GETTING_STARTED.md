@@ -2,7 +2,7 @@
 
 This guide runs the Lab on your computer using published container images. Emulations
 run in Kubernetes; analysis and mainnet jobs run on MetaCentrum PBS compute nodes.
-Your computer runs the web interface and the `cj-frontend` orchestration container.
+Your computer runs the web interface and the `cj-frontend` container that submits work to MetaCentrum.
 You do not need to clone or build the pipeline, emulator, or analysis repositories.
 
 The examples use the fictional account **`alice`**, home
@@ -146,43 +146,8 @@ published image until that image has been rebuilt and published.
 
 ## 5. Configure `site/site.json`
 
-Replace the example contents with your own settings. A complete example is:
-
-```json
-{
-  "metacentrum": {
-    "checkout": "~/coinjoin-pipeline",
-    "namespace": "alice-coinjoin-ns",
-    "namespaces": ["alice-coinjoin-ns", "alice-test-ns"],
-    "kubeconfig": "/storage/brno2/home/alice/.kube/coinjoin.yaml",
-    "artifactUri": "s3://alice-coinjoin/runs",
-    "endpoint": "https://s3.cl4.du.cesnet.cz",
-    "secret": "coinjoin-s3-credentials",
-    "credentialsFile": "/storage/brno2/home/alice/.aws/credentials",
-    "profile": "coinjoin",
-    "principal": "alice@META",
-    "conductorQueue": "oven",
-    "conductorModules": ["kubectl/1.22.2"],
-    "queueModules": ["node-js/22.11.0-gcc-10.2.1-dkhprr3", "kubectl/1.22.2"]
-  },
-  "mainnet": {
-    "coreRoot": "/scratch/multijob-brno/alice/bitcoin-mainnet",
-    "rootUri": "s3://alice-coinjoin/bitcoin-mainnet",
-    "stateUri": "s3://alice-coinjoin/bitcoin-mainnet/sync",
-    "notebookStorageUri": "s3://alice-coinjoin/bitcoin-mainnet/sync/notebook-storage.json",
-    "coreBackupUri": "s3://alice-coinjoin/bitcoin-mainnet/core-checkpoint",
-    "indexDir": "/scratch/multijob-brno/alice/blocksci-mainnet",
-    "notebookRoot": "/scratch/multijob-brno/alice/mainnet-notebook",
-    "indexBackupUri": "s3://alice-coinjoin/bitcoin-mainnet/blocksci-index",
-    "indexStateUri": "s3://alice-coinjoin/bitcoin-mainnet/index",
-    "multijob": "brno",
-    "blocksUri": "s3://alice-coinjoin/bitcoin-mainnet/blocks",
-    "dumplingsUri": "s3://alice-coinjoin/bitcoin-mainnet/dumplings",
-    "explorerUri": "s3://alice-coinjoin/bitcoin-mainnet/explorer",
-    "scanScript": "~/coinjoin-pipeline/scripts/metacentrum_mainnet_coinjoin_scan.py"
-  }
-}
-```
+Replace every value of the copied `site/site.example.json` (user `alice`) with your own.
+Keep its keys: each one is required.
 
 Use your assigned S3 endpoint and storage location. If you change the multijob
 location, change both `multijob` and the corresponding `/scratch/multijob-.../` paths.
@@ -201,22 +166,24 @@ The configuration files have different purposes:
 | `site: metacentrum.secret` | Existing Kubernetes Secret used by emulation uploaders. |
 | `site: metacentrum.namespace` | Kubernetes namespace that new runs use until Settings changes it. |
 | `site: metacentrum.namespaces` | Namespaces that Settings offers to choose from; any other can still be typed in. |
+| `site: metacentrum.conductorQueue` | PBS queue of the job that drives a run and of the job that ticks the experiment queue (`oven`). |
+| `site: metacentrum.conductorModules` | MetaCentrum environment modules the run's job loads: its `kubectl`. |
+| `site: metacentrum.queueModules` | Modules the queue job loads: its Node.js and `kubectl`. |
 | `site: mainnet.*` | Your mainnet storage paths and S3 prefixes. These are not derived from the login. |
 
 `checkout` and `scanScript` resolve to the pipeline shipped in the frontend image.
-This guide uses **Frontend container** throughout. Keep both principal settings
+Keep both principal settings
 consistent: `.env: CJ_KERBEROS_PRINCIPAL` and
 `site: metacentrum.principal`.
 
 Every key is required and nothing is inherited: the images hold no account or storage
 of their own. A missing file, a missing or unknown key and a value that is not a string
-stop the Lab at startup with a message that names it. `conductorQueue` names the PBS
-queue of the two jobs that work for the Lab on MetaCentrum, the job that drives one run and
-the job that ticks the experiment queue (`oven`). Both run with the node's own Python,
-`s5cmd` and PBS client after loading MetaCentrum's environment modules: `conductorModules`
-(its `kubectl`) and `queueModules` (its Node.js and `kubectl`), so nothing is downloaded or
-converted on MetaCentrum and no image is needed there. No source checkout or container
-rebuild is needed to supply a different site file.
+stop the Lab at startup with a message that names it. Every value is a string except
+`namespaces`, `conductorModules` and `queueModules`, which are lists of strings. The two
+jobs on `oven` run with the node's own Python, `s5cmd` and PBS client and the modules
+listed, so no image is needed for them; the example's module versions are MetaCentrum's
+of December 2026, and `module avail kubectl` on a frontend lists the current ones. No
+source checkout or container rebuild is needed to supply a different site file.
 
 ## 6. Start the containers and sign in
 
@@ -337,9 +304,8 @@ reported access or configuration error before launching an emulation.
 
 ## 9. Verify access and run a small experiment
 
-In the Lab's **Settings**, select **Frontend container** and your Kubernetes
-namespace. The frontend container is the `cj-frontend` container on your own computer. Keep this frontend selected for
-the following steps.
+In the Lab's **Settings**, select your Kubernetes namespace. The Lab reaches MetaCentrum
+only through the `cj-frontend` container on your own computer.
 
 Save the namespace setting and resolve any permission errors. Check the Lab's
 connection/ticket status. A valid Kerberos ticket confirms PBS authentication;
@@ -356,8 +322,8 @@ For your first end-to-end run:
    the resulting report appears in the run view.
 
 The full workflow launches a Kubernetes emulation, uploads its artifacts to S3,
-then submits the configured PBS analysis/report jobs. The submitting container must
-stay running while it orchestrates the workflow. Queue waiting is normal and is
+then submits the configured PBS analysis/report jobs. A PBS job on MetaCentrum (the run's
+conductor) does all of that; the frontend only submits it, and the Lab follows it. Queue waiting is normal and is
 separate from a failed stage. CPU/RAM quotas and PBS availability determine how soon
 jobs start; the Lab cannot guarantee immediate allocation.
 
@@ -406,19 +372,15 @@ text and can start a new job from one. The in-memory Python session ends with th
   `docker exec --user 1000:1000 cj-frontend kdestroy`. This removes the ticket;
   it does not cancel already submitted remote jobs or close existing connections.
   Stop the relevant runs/notebooks separately before signing out.
-- Update using `git pull`, `docker compose pull`, then `docker compose up -d`. Runs
-  and the experiment queue are PBS jobs on MetaCentrum and go on while the containers are
-  recreated, stopped or this computer is off; recreating the frontend only interrupts a
-  submission in flight, open notebook tunnels and a re-analysis or mainnet
-  synchronization it is waiting on.
+- Update using `git pull`, `docker compose pull`, then `docker compose up -d`. The
+  README's [Updating](README.md#updating) says what recreating the frontend interrupts.
 - After changing `.env` or `site/site.json`, recreate the services with
-  `docker compose up -d --force-recreate`, between runs. The site configuration
-  is loaded at startup.
+  `docker compose up -d --force-recreate`. The site configuration is loaded at
+  startup; launched runs and a running queue job keep the settings they were submitted with.
 - `docker compose down` stops the local deployment. It does not cancel
   Kubernetes/PBS work: launched runs finish and queued drafts keep starting. Start the
   containers again, here or on another computer with the same site file, to see or stop
-  them. Named volumes retain run records, downloads, the
-  frontend home, and tickets; do not add `--volumes` when you want to keep them.
+  them. Named volumes retain run records, downloads, the frontend home, and tickets; do not add `--volumes` when you want to keep them.
 - Mainnet synchronization keeps its working dataset on the multijob by default, so
   later jobs can read the retained copy. Turn on **Empty the multijob after the
   synchronization** to clear it once the backups are complete. Multijob is temporary
@@ -442,8 +404,8 @@ text and can start a new job from one. The in-memory Python session ends with th
 | PBS job reports a missing program | Runtime tools must be available on the compute node's job `PATH`, not only in `cj-frontend`. |
 | A job cannot pull a workload image | Confirm that the specific image/tag exists and is accessible from that remote environment. |
 | Jupyter stays queued or starting | Check PBS allocation, index restore progress, remote credentials, and matching image versions. |
-| Jupyter tunnel cannot connect | The transport's node/network reachability and Kerberos SSH policy. Do not assume successful `qsub` proves SSH access. |
-| Changes to site settings are ignored | Recreate the containers after editing; existing runs retain their original frontend and settings. |
+| Jupyter tunnel cannot connect | Whether this computer reaches the compute node, and its Kerberos SSH policy. Do not assume successful `qsub` proves SSH access. |
+| Changes to site settings are ignored | Recreate the containers after editing; launched runs and a running queue job keep the settings they were submitted with. |
 
 When requesting help, include the affected run ID, stage, image tags, and the relevant
 error lines. Keep passwords, S3 keys, kubeconfig contents, Kerberos caches, and private
