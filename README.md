@@ -142,5 +142,6 @@ should not have any.
 - The Lab's page has no login. `LAB_BIND` stays `127.0.0.1` unless a proxy with
   authentication stands in front of it.
 - Data lives in Docker volumes: `lab-runs` (the Lab's run records), `lab-downloads`
-  (downloaded runs), `frontend-home` (the frontend's run directories), `frontend-runs` (the
+  (downloaded runs), `scenarios` (your scenario catalogue, empty at first; `LAB_SCENARIOS_DIR`
+  mounts a directory of this machine instead, with the layout of coinjoin-scenarios), `frontend-home` (the frontend's run directories), `frontend-runs` (the
   pipeline's run directories), `frontend-ticket`.

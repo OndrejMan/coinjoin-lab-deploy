@@ -314,7 +314,10 @@ it does not by itself prove S3 or Kubernetes access.
 
 For your first end-to-end run:
 
-1. Choose a small included scenario with the desired engine in the scenario/experiment UI.
+1. Open a small scenario with the desired engine in the scenario/experiment UI. The image
+   ships no scenario catalogue: with an empty `scenarios` volume the editor starts from a
+   three-wallet scenario you can edit, or point `LAB_SCENARIOS_DIR` at your own catalogue
+   (layout in coinjoin-scenarios/README.md).
 2. Review the generated configuration: your namespace, bucket, credentials paths,
    resource requests, and a fresh run ID must be used.
 3. Select the full emulation and analysis workflow if you want a comparison report.

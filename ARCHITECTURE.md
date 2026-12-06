@@ -83,10 +83,11 @@ flowchart LR
 | `/workspace/aws` | host `${S3_CREDENTIALS_DIR:-~/.aws}`, read-only | S3 key |
 | `/workspace/site` | host `./site`, read-only | `site.json` |
 | `${LAB_MCP_FILES_DIR}` | volume `mcp-files`, or that host directory | files saved by MCP tools |
+| `/workspace/coinjoin-scenarios` | volume `scenarios`, or host `${LAB_SCENARIOS_DIR}` | your scenario catalogue: scenarios, prepared notebooks, recorded fin runs (empty by default) |
 | `/workspace/scenario-lab/.frontend-container` | volume `frontend-socket` | socket to the frontend |
 
-In the image: the scenario catalogue of coinjoin-scenarios without `results/`, CoinJoin
-Explorer, `s5cmd`, Python for the scenario generator.
+In the image: CoinJoin Explorer, `s5cmd`, Python for the scenario generator. No scenario
+catalogue: it is each user's data, so the Lab starts with an empty one.
 
 ### frontend: `ghcr.io/ondrejman/cj-frontend`, `network_mode: host`
 

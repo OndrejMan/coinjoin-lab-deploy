@@ -39,6 +39,9 @@ services:
       - ./site:/workspace/site:ro
       - lab-runs:/workspace/lab-runs
       - lab-downloads:/workspace/metacentrum-data
+      # Your scenario catalogue (layout in coinjoin-scenarios/README.md): scenarios, prepared
+      # notebooks, recorded fin runs. Empty by default; a directory of this machine instead.
+      - ${LAB_SCENARIOS_DIR:-scenarios}:/workspace/coinjoin-scenarios
       # The socket the frontend container serves the Lab's operations on.
       - frontend-socket:/workspace/scenario-lab/.frontend-container
     depends_on:
@@ -90,6 +93,7 @@ services:
 
 volumes:
   mcp-files:
+  scenarios:
   lab-runs:
   lab-downloads:
   frontend-ticket:
