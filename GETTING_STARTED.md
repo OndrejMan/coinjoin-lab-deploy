@@ -192,7 +192,6 @@ Validate the Compose configuration, download images, and start the application:
 
 ```bash
 docker compose config --quiet
-docker compose pull
 docker compose up -d
 docker compose ps
 docker exec -it cj-frontend cj-kinit
@@ -376,7 +375,8 @@ text and can start a new job from one. The in-memory Python session ends with th
   `docker exec --user 1000:1000 cj-frontend kdestroy`. This removes the ticket;
   it does not cancel already submitted remote jobs or close existing connections.
   Stop the relevant runs/notebooks separately before signing out.
-- Update using `git pull`, `docker compose pull`, then `docker compose up -d`. The
+- Update deployment files with `git pull`. Each `docker compose up -d` checks both
+  image tags on GHCR, so keep Docker signed in for private images. The
   README's [Updating](README.md#updating) says what recreating the frontend interrupts.
 - After changing `.env` or `site/site.json`, recreate the services with
   `docker compose up -d --force-recreate`. The site configuration is loaded at

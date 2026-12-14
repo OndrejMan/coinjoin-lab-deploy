@@ -8,6 +8,7 @@ name: coinjoin-lab
 
 services:
   lab:
+    pull_policy: always
     image: ghcr.io/ondrejman/scenario-lab:${LAB_TAG:-latest}
     restart: unless-stopped
     # coinjoin-pipeline's k3d tests stop every other running container unless labelled.
@@ -50,6 +51,7 @@ services:
   # The MetaCentrum frontend's role: it submits the PBS jobs that drive runs and the queue,
   # re-analyses, mainnet jobs and notebooks, and reads S3, Kubernetes and PBS state.
   frontend:
+    pull_policy: always
     image: ghcr.io/ondrejman/cj-frontend:${FRONTEND_TAG:-latest}
     container_name: ${CJ_FRONTEND_CONTAINER:-cj-frontend}
     restart: unless-stopped

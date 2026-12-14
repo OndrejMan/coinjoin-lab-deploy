@@ -104,8 +104,11 @@ mounted at its own path; a path outside it is refused.
 
 ## Updating
 
+Each start with the command below checks both configured image tags on GHCR and
+recreates services whose images changed. Keep Docker signed in for private images.
+
 ```bash
-docker compose pull && docker compose up -d
+docker compose up -d
 ```
 
 Runs and the experiment queue do not live in these containers: each run is driven by a PBS
