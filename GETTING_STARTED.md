@@ -42,11 +42,15 @@ to create one.
 
 ## 2. Prepare your computer
 
-Use a Linux machine with Docker Engine and the Docker Compose plugin. The Lab and
-frontend images are published for x86-64 (`amd64`) and ARM (`arm64`); a tag published
-before both architectures existed may hold only `amd64`. This guide does not establish
-support for Docker Desktop on Windows/macOS. The frontend uses host networking and needs
-IPv6 connectivity to the configured MetaCentrum PBS server.
+Use a Linux machine with Docker Engine and the Docker Compose plugin. For native ARM64,
+choose tags that include `linux/arm64` for both `scenario-lab` and `cj-frontend`.
+Each repository's GitHub Actions workflow builds only `linux/amd64` when `BUILD_ARM`
+is unset. Setting the repository variable `BUILD_ARM=true` adds `linux/arm64` to future
+builds. Existing images keep their original platforms until rebuilt.
+
+This guide does not establish support for Docker Desktop on Windows or macOS.
+The frontend uses host networking and needs IPv6 connectivity to the configured
+MetaCentrum PBS server.
 
 Check your Docker installation:
 
