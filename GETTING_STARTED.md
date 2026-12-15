@@ -36,8 +36,9 @@ administrator to provide a suitable job environment if these are unavailable.
 Installing a tool in the local frontend container does not install it on PBS nodes.
 
 For Kubernetes emulations, your permissions must cover quota reads, pods and logs,
-services, jobs, the S3 Secret, and creation of the service accounts, config maps,
-roles, and role bindings used by the emulator. The Lab's namespace check reports
+services, jobs, and creation of the service accounts, config maps, roles and role
+bindings used by the emulator. Secret permissions depend on the
+[mode you choose](#8-choose-the-kubernetes-s3-secret-mode). The Lab's namespace check reports
 missing permissions. Provision the namespace first rather than relying on the Lab
 to create one.
 
@@ -170,7 +171,7 @@ The configuration files have different purposes:
 | `site: metacentrum.kubeconfig` | Path used inside the frontend and, when needed, on remote PBS nodes. |
 | `site: metacentrum.credentialsFile` | S3 credentials path used inside the frontend and on remote PBS nodes. |
 | `site: metacentrum.artifactUri` | Root of emulation/analysis runs in your S3 bucket. |
-| `site: metacentrum.secret` | Existing Kubernetes Secret used by emulation uploaders. |
+| `site: metacentrum.secret` | Required name in the site file. Only the `existing` mode uses this name to look up a Kubernetes Secret. |
 | `site: metacentrum.namespace` | Kubernetes namespace that new runs use until Settings changes it. |
 | `site: metacentrum.namespaces` | Namespaces that Settings offers to choose from; any other can still be typed in. |
 | `site: metacentrum.conductorQueue` | PBS queue of the job that drives a run and of the job that ticks the experiment queue (`oven`). |
@@ -228,8 +229,8 @@ and `CJ_PASSWORD_FILE` settings. For automatic login move the old
 `.secrets/metacentrum_password` to `.secrets/kerberos/password` before recreating
 the service. Keep the existing project name to retain its volumes.
 
-Open [http://127.0.0.1:5173](http://127.0.0.1:5173). Do not launch a remote run until
-the remaining remote credentials and Kubernetes Secret have been prepared.
+Open [http://127.0.0.1:5173](http://127.0.0.1:5173). Complete steps 7 and 8 before
+launching a remote run.
 
 ## 7. Put the credentials where PBS nodes can read them
 
@@ -262,8 +263,8 @@ chmod 600 /storage/brno2/home/alice/.aws/credentials \
 
 These commands are for your real MetaCentrum storage, not the similarly named
 directories in the local container. Use the same S3 profile (`coinjoin`) and keys as
-in the local file. When rotating those keys, update the local file, remote file,
-and Kubernetes Secret together.
+in the local file. When rotating those keys, update both files. If you use
+`existing` mode, also update the named Secret in each selected namespace.
 
 You perform this upload explicitly. The Lab does not copy credentials to or from
 MetaCentrum automatically. PBS jobs use the remote S3 file to download inputs and
@@ -271,11 +272,26 @@ upload outputs. The remote kubeconfig is required by the job that drives a run: 
 starts the emulation in Kubernetes from MetaCentrum, so that a run does not need this
 computer after it was launched. Kerberos access to PBS does not replace either file.
 
-## 8. Create the Kubernetes S3 Secret
+## 8. Choose the Kubernetes S3 Secret mode
 
-Skip this step if your administrator has already provisioned the Secret named in
-`metacentrum.secret` with the same keys. Otherwise, use the tools inside the frontend
-container, so no local `kubectl` installation is needed:
+The setting in **Settings → Execution settings** applies to all selected namespaces.
+
+**Temporary Secret for each run (recommended)** is the default (`per-run`).
+The pipeline creates a Secret from the configured S3 profile for each emulation
+and deletes it after upload. You need `create`, `list`, `patch` and `delete` on
+Secrets in each namespace. Skip the commands below and go to
+[step 9](#9-verify-access-and-run-a-small-experiment).
+
+**Secret kept in the namespace** (`existing`) reuses the Secret named by
+`metacentrum.secret`. You need `get` on that Secret in every selected namespace.
+The pipeline leaves it in place. If your administrator has already provisioned
+it in each namespace, go to step 9.
+
+### Optional setup for existing mode
+
+If you manage the Secret yourself, use the frontend container to provision it
+in each selected namespace before switching to `existing`. Adjust the example
+Secret name to match `metacentrum.secret`.
 
 ```bash
 docker exec -it --user 1000:1000 cj-frontend bash
@@ -322,10 +338,10 @@ reported access or configuration error before launching an emulation.
 
 ## 9. Verify access and run a small experiment
 
-In the Lab's **Settings**, select your Kubernetes namespace. The Lab reaches MetaCentrum
-only through the `cj-frontend` container on your own computer.
-
-Save the namespace setting and resolve any permission errors. Check the Lab's
+In **Settings → Execution settings**, select your Kubernetes namespaces and the
+Secret mode from step 8. Save the settings and resolve any permission errors.
+The Lab checks permissions in each namespace. In `existing` mode it also checks
+that the named Secret exists, without validating the keys inside it. Check the Lab's
 connection/ticket status. A valid Kerberos ticket confirms PBS authentication;
 it does not by itself prove S3 or Kubernetes access.
 
@@ -419,9 +435,9 @@ text and can start a new job from one. The in-memory Python session ends with th
 | Wrong principal or no ticket | Match both configured principals and run `cj-kinit` inside the container. Host tickets are separate. |
 | Renewal or GSS authentication fails | Run `klist -f`, obtain a fresh renewable ticket, and check the PBS server configuration. |
 | PBS connection times out | IPv6 routing/firewall access from the frontend container, PBS hostname, and service availability. |
-| S3 denies access | Endpoint, bucket, profile, key permissions, and consistency of local/remote/Kubernetes copies. |
+| S3 denies access | Check the endpoint, bucket, profile, key permissions and both credentials files. In `existing` mode also check the named Secret. |
 | Namespace check fails | Correct cluster/context, existing namespace, quota, and the reported RBAC permissions. |
-| Kubernetes upload fails | The configured Secret exists in that namespace and has `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY`. |
+| Kubernetes upload fails | In `per-run` mode check Secret permissions and the PBS credentials file. In `existing` mode check that the named Secret in the run's namespace has `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY`. |
 | PBS job cannot read credentials | The file must exist on actual MetaCentrum shared storage at the configured path. The local Docker volume is separate. |
 | PBS job reports a missing program | Runtime tools must be available on the compute node's job `PATH`, not only in `cj-frontend`. |
 | A job cannot pull a workload image | Confirm that the specific image/tag exists and is accessible from that remote environment. |

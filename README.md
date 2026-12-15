@@ -36,12 +36,16 @@ On MetaCentrum:
 
 - an account with Kerberos (`<login>@META`),
 - a Kubernetes namespace on the e-INFRA Rancher cluster, and its kubeconfig,
-- a CESNET S3 bucket and an access key, also stored as a Secret in that namespace,
+- a CESNET S3 bucket and an access key,
 - the S3 credentials file and the kubeconfig in your MetaCentrum home, at the paths you put
   in the site file: PBS jobs read them there (the analyses the S3 key, the job that drives a
   run also the kubeconfig),
 - access to the PBS queue named in the site file as `conductorQueue` (`oven`), where the
   job that drives a run and the job that ticks the experiment queue run.
+
+By default the pipeline creates a temporary Kubernetes Secret for each run and
+deletes it after upload. Only the [existing Secret mode](GETTING_STARTED.md#8-choose-the-kubernetes-s3-secret-mode)
+requires a Secret in advance.
 
 On this machine:
 
