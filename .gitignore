@@ -1,4 +1,5 @@
 .env
+/.secrets/
 site/*.json
 !site/site.example.json
 compose.override.yaml
