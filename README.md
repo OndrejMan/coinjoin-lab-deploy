@@ -26,9 +26,9 @@ MetaCentrum services fit together.
 Each repository publishes its image (tags `latest` and the commit SHA): scenario-lab by its
 `Publish images` workflow, cj-frontend by `Publish image`. cj-frontend starts from the
 pipeline's runtime image `ghcr.io/ondrejman/coinjoin-pipeline-runtime`, pinned by digest to
-a commit whose tests passed; Dependabot in cj-frontend proposes each newer one. It holds
-nothing of the Lab: the Lab sends its program with every request, so
-`LAB_TAG` and `FRONTEND_TAG` in `.env` can change independently.
+a commit whose tests passed. The Lab sends its program with every request. Its
+YAML, CLI calls and run layout must match the pipeline inside the frontend.
+See [Checking a release and rolling back](#checking-a-release-and-rolling-back).
 
 ## What you need for published images
 
@@ -176,6 +176,51 @@ is waiting on. The same holds for a second installation over the same bucket and
 shows the same queue and the same runs, and needs its own Kerberos login. A run's
 `research_manifest.json` records the pipeline commit that drove it (`pipeline_source`) and
 the digests of the stage images, whatever the tags.
+
+### Checking a release and rolling back
+
+The default `latest` tags move independently. [versions.env](versions.env) records
+one pair of full commit tags and image digests plus the pipeline commit inside
+`cj-frontend`. Keep your account settings in `.env`. To propose a release, update
+the pins together in a pull request and check **Deployment compatibility** before
+merging.
+
+The workflow checks Compose on every pull request and push to `main`.
+It signs in to GHCR and tests the images only when `LAB_TAG` or `FRONTEND_TAG`
+in `versions.env` changes, including a change to the digest. It compares the
+proposed merge with the PR base, or the complete push with the previous tip of
+`main`. Adding the file triggers the first check. Comments, line order and
+`PIPELINE_REVISION` alone do not trigger downloads. Use **Run workflow** to
+recheck the same pair manually. For private packages, grant this repository
+Actions read access in both package settings.
+
+To run the same checks locally with Python 3 and Docker signed in to GHCR:
+
+```sh
+python3 -B tests/test_compose.py
+python3 -B tests/check_pair.py
+```
+
+The second check pulls the pinned images and checks their revision labels.
+It runs disposable containers with networking off, the example site and no
+deployment state. It compares the run layout, exercises the frontend's request
+handler and passes two Lab-generated experiments to `cjp run --dry-run`.
+When the Lab offers plan previews, it also validates both `cjp plan` replies
+with the Lab's schema. The initial Lab pin predates previews. A pass covers
+these interfaces only. It does not exercise sign-in or submit a remote job.
+
+For a rollback in `prod`, use the `versions.env` from a revision whose check
+passed. Clear exported tag overrides in the shell first. After local submissions
+and notebook sessions finish, run:
+
+```sh
+unset LAB_TAG FRONTEND_TAG
+docker compose --env-file .env --env-file versions.env up -d
+```
+
+Keep both flags on subsequent updates to stay on that pair. Plain
+`docker compose up -d` follows `.env` again. This changes only the two services.
+It leaves the volumes, queued jobs and workload image selections in place.
 
 ## Notes
 

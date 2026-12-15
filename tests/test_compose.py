@@ -2,13 +2,52 @@
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 
+if __package__:
+    from .pair_changed import image_tags
+else:
+    from pair_changed import image_tags
+
 DEPLOY = Path(__file__).resolve().parents[1]
+
+
+def versions():
+    """Only allow full commit tags and immutable digests from the tracked file."""
+    values = {}
+    for line in (DEPLOY / "versions.env").read_text().splitlines():
+        if not line or line.startswith("#"):
+            continue
+        key, _, value = line.partition("=")
+        if key in values or key not in {"LAB_TAG", "FRONTEND_TAG", "PIPELINE_REVISION"}:
+            raise ValueError(f"Unexpected or repeated version key: {key}")
+        pattern = r"[0-9a-f]{40}" if key == "PIPELINE_REVISION" else r"[0-9a-f]{40}@sha256:[0-9a-f]{64}"
+        if not re.fullmatch(pattern, value):
+            raise ValueError(f"Invalid pin for {key}")
+        values[key] = value
+    if len(values) != 3:
+        raise ValueError("Both images and the embedded pipeline revision are required")
+    return values
+
+
+class ImageTagTest(unittest.TestCase):
+    pins = "LAB_TAG=lab@digest1\nFRONTEND_TAG=frontend@digest2\nPIPELINE_REVISION=old\n"
+
+    def test_either_tag_or_digest_triggers_the_image_check(self):
+        for value in ("lab", "frontend", "digest1", "digest2"):
+            with self.subTest(value=value):
+                changed = self.pins.replace(value, "new")
+                self.assertNotEqual(image_tags(self.pins), image_tags(changed))
+
+    def test_comments_order_and_pipeline_metadata_do_not_trigger_pulls(self):
+        other = "\n".join(reversed(self.pins.splitlines())) + "\n# LAB_TAG=latest\n"
+        other = other.replace("old", "new")
+        self.assertEqual(image_tags(self.pins), image_tags(other))
 
 
 class ComposeTest(unittest.TestCase):
@@ -21,15 +60,18 @@ class ComposeTest(unittest.TestCase):
         shutil.copyfile(DEPLOY / "compose.yaml", self.project / "compose.yaml")
         self.example = (DEPLOY / ".env.example").read_text()
 
-    def config(self, profile=None, **options):
+    def config(self, profile=None, *, pinned=False, **options):
         contents = self.example
         if profile is not None:
             contents = contents.replace("COMPOSE_PROFILES=prod", f"COMPOSE_PROFILES={profile}")
         (self.project / ".env").write_text(
             contents + "\n" + "".join(f"{k}={v}\n" for k, v in options.items())
         )
+        args = ["docker", "compose"]
+        if pinned:
+            args.extend(["--env-file", ".env", "--env-file", str(DEPLOY / "versions.env")])
         result = subprocess.run(
-            ["docker", "compose", "config", "--format", "json"],
+            [*args, "config", "--format", "json"],
             cwd=self.project,
             env={"HOME": str(self.root), "PATH": os.environ["PATH"]},
             check=True,
@@ -37,6 +79,15 @@ class ComposeTest(unittest.TestCase):
             capture_output=True,
         )
         return json.loads(result.stdout)
+
+    def test_pinned_pair_overrides_both_floating_tags(self):
+        pins = versions()
+        services = self.config(pinned=True)["services"]
+        self.assertEqual(set(services), {"lab", "frontend"})
+        self.assertEqual(services["lab"]["image"], "ghcr.io/ondrejman/scenario-lab:" + pins["LAB_TAG"])
+        self.assertEqual(
+            services["frontend"]["image"], "ghcr.io/ondrejman/cj-frontend:" + pins["FRONTEND_TAG"]
+        )
 
     @staticmethod
     def mounts(service):

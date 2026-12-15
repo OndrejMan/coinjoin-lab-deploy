@@ -1,0 +1,50 @@
+name: Deployment compatibility
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      changed: ${{ steps.tags.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check both Compose profiles and the rollback overrides
+        run: python3 -B tests/test_compose.py
+      - name: Compare image pins with the PR base or the previous main tip
+        id: tags
+        if: github.event_name != 'workflow_dispatch'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: python3 -B tests/pair_changed.py "$BASE_SHA" >> "$GITHUB_OUTPUT"
+
+  compatibility:
+    needs: compose
+    if: github.event_name == 'workflow_dispatch' || needs.compose.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Verify the pinned Lab, frontend and embedded pipeline
+        run: python3 -B tests/check_pair.py

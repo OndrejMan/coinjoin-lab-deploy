@@ -148,9 +148,9 @@ The default PBS server is `pbs-m1.metacentrum.cz`; change `CJ_PBS_SERVER` only i
 account/site uses another server. Keep the default `LAB_BIND=127.0.0.1` and
 `LAB_PORT=5173` for local use. The web interface has no built-in login.
 
-For reproducible deployments, replace `latest` with specific published image tags
-that include the features you need. Local source changes are not included in a
-published image until that image has been rebuilt and published.
+The two `latest` tags can change at different times. For a repeatable deployment
+follow [Checking a release and rolling back](README.md#checking-a-release-and-rolling-back).
+Use both environment files on each `up` while keeping the pair pinned.
 
 ## 5. Configure `site/site.json`
 
