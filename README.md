@@ -1,7 +1,16 @@
 # coinjoin-lab-deploy
 
-Runs the Scenario Lab of the CoinJoin analysis pipeline on your machine, from published
-images only. No source checkout is needed.
+One Compose project runs the Scenario Lab and its frontend from published images
+or from local source checkouts. Run all Compose commands in `coinjoin-lab-deploy`.
+
+Use `COMPOSE_PROFILES=prod` (default) for published images or `dev` for local
+builds and live sources. Both use [the same sign-in rules](GETTING_STARTED.md#optional-automatic-sign-in).
+
+Set exactly one value in `.env`. The file uses that value to select a service
+definition through `extends`, so a CLI `--profile` flag alone cannot switch modes.
+Both use `docker compose up -d` and keep the service names `lab` and `frontend`.
+Development can still submit real jobs. See [Local development](#local-development)
+before migrating an existing checkout.
 
 **New user? Follow the [complete installation guide](GETTING_STARTED.md).** It covers
 account and storage preparation, every configuration file, credentials on the local
@@ -21,7 +30,7 @@ a commit whose tests passed; Dependabot in cj-frontend proposes each newer one. 
 nothing of the Lab: the Lab sends its program with every request, so
 `LAB_TAG` and `FRONTEND_TAG` in `.env` can change independently.
 
-## What you need
+## What you need for published images
 
 On MetaCentrum:
 
@@ -45,9 +54,9 @@ The frontend image contains the Kerberos client; this repository supplies its pu
 MetaCentrum realm configuration in `config/krb5.conf`. No Kerberos installation or
 `/etc/krb5.conf` setup is needed on your machine. To use a custom configuration, set
 `KRB5_CONFIG_FILE` in `.env` to its path. Passwords and tickets are not part of this file;
-sign in inside the container with `cj-kinit` as shown below.
+the optional password lives in a separate directory.
 
-## Start
+## Start with published images
 
 ```bash
 cp .env.example .env
@@ -65,21 +74,52 @@ nor the frontend needs a checkout, and a newer Explorer arrives with the Lab ima
 
 ```bash
 docker compose up -d
-docker exec -it cj-frontend cj-kinit
 ```
 
-`cj-kinit` asks for your MetaCentrum password once. The container renews the ticket
-until its renewal limit (7 days), after which you run `cj-kinit` again. The Lab is at
-http://127.0.0.1:5173.
+Open http://127.0.0.1:5173. For manual login run `docker exec -it cj-frontend cj-kinit`.
+For automatic login, create `.secrets/kerberos/password` (one line, mode 0600).
+Only the frontend mounts this directory. Use `cj-login` to sign in now and
+`cj-logout` to stay signed out across restarts. See [the setup guide](GETTING_STARTED.md#optional-automatic-sign-in)
+for commands and migration steps.
 
-For [optional automatic sign-in](GETTING_STARTED.md#optional-automatic-sign-in),
-enable `COMPOSE_FILE=compose.yaml:compose.auth.yaml` in `.env` and create
-`./.secrets/metacentrum_password` manually (one line, mode 0600) before starting
-the services. Compose mounts it only in the frontend. Set `CJ_PASSWORD_FILE`
-only for a different path. Recreate the frontend after replacing the file. Use
-`docker exec cj-frontend cj-auth-status` to check the current mode. Sign out with
-`docker exec cj-frontend cj-logout` and resume with `docker exec cj-frontend cj-login`
-when the file is mounted. Logout survives a restart with the same ticket volume.
+## Local development
+
+Keep the `scenario-lab`, `cj-frontend`, `coinjoin-pipeline`, `coinjoin-explorer`
+and `coinjoin-scenarios` checkouts beside this repository. Use `.env.example` here
+as the starting point. For an existing installation, transfer your settings from
+`scenario-lab/.env` and keep the original Compose project name so the ticket,
+home and pipeline volumes remain attached.
+
+```dotenv
+COMPOSE_PROFILES=dev
+COMPOSE_PROJECT_NAME=scenario-lab
+```
+
+Keep using the site file in `../scenario-lab/site/` for both containers and
+native Lab commands. Development uses the host's `/etc/krb5.conf` by default.
+Set `LAB_BIND` explicitly if you need the previous LAN binding. The default
+is loopback. Keep the existing paths for runs, downloads, the catalogue and
+the MCP directory. Relative paths resolve from this deployment directory.
+
+```sh
+docker compose config --quiet
+docker compose up -d
+```
+
+Use the same sign-in steps as above. Compose builds
+the Lab's `dev` target and the local pipeline runtime used by `cj-frontend`.
+The Lab, Explorer and pipeline use the live checkouts. Rebuild the frontend
+after changing its code or pipeline dependencies. Renew the Lab's anonymous
+dependency volume after changes to `package-lock.json` with
+`docker compose up -d --build --no-deps -V lab`.
+
+For the first switch, wait for active local submissions, workers and notebook
+tunnels to finish. Run `up` directly with the existing project name. Do not
+remove the volumes. The socket remains at `../scenario-lab/.frontend-container/frontend.sock`.
+
+To check both configurations locally, run `python3 -B tests/test_compose.py`.
+This optional test uses example settings in a temporary directory and never starts
+containers. It requires the Docker Compose plugin and Python 3.
 
 ## Jupyter on MetaCentrum
 
@@ -113,7 +153,7 @@ mounted at its own path; a path outside it is refused.
 
 ## Updating
 
-Each start with the command below checks both configured image tags on GHCR and
+In `prod`, each start checks both configured image tags on GHCR and
 recreates services whose images changed. Keep Docker signed in for private images.
 
 ```bash
@@ -129,31 +169,11 @@ shows the same queue and the same runs, and needs its own Kerberos login. A run'
 `research_manifest.json` records the pipeline commit that drove it (`pipeline_source`) and
 the digests of the stage images, whatever the tags.
 
-## A pipeline checkout instead of the image's copy
-
-The frontend runs the pipeline from its sources, so a checkout mounted over the image's
-copy takes effect at once, without a build. Put this in `compose.override.yaml` beside
-`compose.yaml` (Compose reads it by itself):
-
-```yaml
-services:
-  frontend:
-    volumes:
-      - ../coinjoin-pipeline:/workspace/coinjoin-pipeline
-```
-
-The checkout must be readable by uid 1000; the run directories stay in the `frontend-runs`
-volume, which is mounted over its `coinjoin-runs`. The image carries the dependencies of its
-pinned pipeline: a checkout that needs another Python package needs a cj-frontend built on
-that checkout (cj-frontend's README). `research_manifest.json` then records the checkout's
-commit and whether it had uncommitted changes (`pipeline_source.dirty`); runs you report
-should not have any.
-
 ## Notes
 
 - The Lab's page has no login. `LAB_BIND` stays `127.0.0.1` unless a proxy with
   authentication stands in front of it.
-- Data lives in Docker volumes: `lab-runs` (the Lab's run records), `lab-downloads`
+- Published deployments use Docker volumes for `lab-runs` (the Lab's run records), `lab-downloads`
   (downloaded runs), `scenarios` (your scenario catalogue, empty at first; `LAB_SCENARIOS_DIR`
   mounts a directory of this machine instead, with the layout of coinjoin-scenarios), `frontend-home` (the frontend's run directories), `frontend-runs` (the
   pipeline's run directories), `frontend-ticket`.

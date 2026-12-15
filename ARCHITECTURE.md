@@ -1,9 +1,15 @@
 # Architecture of a deployment
 
-Updated 2026-12-05, from this repository's `compose.yaml`, cj-frontend's `Dockerfile` and
+Based on this repository's `compose.yaml`, cj-frontend's `Dockerfile` and
 `run.sh`, the Lab's `server/frontend_remote.py` and coinjoin-pipeline's `docs/architecture.md`.
 It shows what runs where, what each container mounts, and which jobs and images run on
 MetaCentrum.
+
+The same file defines `lab` and `frontend` in both modes. Each inherits its
+image, mounts and site paths from the definition selected by `COMPOSE_PROFILES`.
+The reserved `template` profile keeps the parent definitions out of normal runs.
+The tables below describe `prod`. Development differences are
+listed at the end.
 
 ## Who talks to whom
 
@@ -98,7 +104,7 @@ catalogue: it is each user's data, so the Lab starts with an empty one.
 | `/etc/krb5.conf` | host `${KRB5_CONFIG_FILE:-./config/krb5.conf}`, read-only | MetaCentrum realm |
 | `/workspace/site` | host `./site`, read-only | `site.json` |
 | `/krb` | volume `frontend-ticket` | Kerberos ticket, renewal record, persistent logout and blocked login flags |
-| `/run/secrets/metacentrum_password` | `${CJ_PASSWORD_FILE:-./.secrets/metacentrum_password}` via `compose.auth.yaml` | Optional login file for the frontend launcher only |
+| `/run/secrets/kerberos` | `${CJ_KERBEROS_DIR:-./.secrets/kerberos}`, read-only | Optional `password` file for the frontend launcher in either mode |
 | `${CJ_FRONTEND_HOME}` | volume `frontend-home` | the frontend's home: the Lab's run directories |
 | `/workspace/coinjoin-pipeline/scenarios/lab` | volume `frontend-lab-scenarios` | scenarios the Lab saves per run |
 | `/workspace/coinjoin-pipeline/examples/lab` | volume `frontend-lab-examples` | experiment files the Lab saves per run |
@@ -167,15 +173,14 @@ The mainnet synchronization is a separate chain of up to six PBS jobs (restore, 
 Bitcoin Core and Dumplings, BlockSci, checkpoint, pack, clear) that shares no data with the
 emulation runs.
 
-## The development setup on the author's machine
+## Development
 
-`scenario-lab/compose.yaml` runs the same two containers from checkouts instead of published
-images:
+The `dev` profile uses local checkouts. The build-only service `pipeline-runtime` has scale zero.
 
 - the Lab is built locally (`target: dev`) with the whole checkout mounted, and
   `../lab-runs` and `../metacentrum-data` are host directories instead of volumes;
 - `../coinjoin-scenarios` and Explorer's `cj_browser` are mounted read-only instead of baked in;
-- the socket is the host directory `./.frontend-container`;
+- the socket is in `../scenario-lab/.frontend-container` and both services use `../scenario-lab/site`;
 - cj-frontend is built from `../cj-frontend` on `coinjoin-pipeline-runtime:local`, mounts the
   live `../coinjoin-pipeline` checkout and the host's `/etc/krb5.conf`, and has no
   `frontend-runs` volume, so run directories land in the checkout's `coinjoin-runs/`.

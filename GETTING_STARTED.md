@@ -1,6 +1,7 @@
 # Install the CoinJoin Scenario Lab with your own account
 
-This guide runs the Lab on your computer using published container images. Emulations
+This guide covers `prod` using published container images.
+For local builds use [the development profile](README.md#local-development) in the same project. Emulations
 run in Kubernetes; analysis and mainnet jobs run on MetaCentrum PBS compute nodes.
 Your computer runs the web interface and the `cj-frontend` container that submits work to MetaCentrum.
 You do not need to clone or build the pipeline, emulator, or analysis repositories.
@@ -123,6 +124,7 @@ Edit `.env`. For the example account on a computer whose local home is
 `/home/alice`, the required settings are:
 
 ```dotenv
+COMPOSE_PROFILES=prod
 LAB_TAG=latest
 FRONTEND_TAG=latest
 CJ_FRONTEND_USER=alice
@@ -192,60 +194,39 @@ source checkout or container rebuild is needed to supply a different site file.
 
 ## 6. Start the containers and sign in
 
-Validate the Compose configuration, download images, and start the application:
+If you want automatic login at startup, prepare the optional file below first.
+Run these commands from `coinjoin-lab-deploy`:
 
 ```bash
 docker compose config --quiet
 docker compose up -d
-docker compose ps
-docker exec -it cj-frontend cj-kinit
+docker exec cj-frontend cj-auth-status
 ```
 
-Enter your MetaCentrum password at the `kinit` prompt. This creates a ticket inside
-the frontend container; your password is not entered in the web interface. Check it:
-
-```bash
-docker exec cj-frontend klist -f
-```
-
-The principal should be your account and the ticket should be renewable. The
-container renews it hourly while renewal is allowed. `7d` is the requested renewal
-window, not a guarantee that one ticket remains valid for seven days without renewal.
-When renewal is no longer possible, run `cj-kinit` again. A ticket on your host
-computer is separate from this container's ticket.
+In manual mode run `docker exec -it cj-frontend cj-kinit` if you need a ticket.
+The frontend renews it hourly for up to seven days. The Lab never asks for a password.
 
 ### Optional automatic sign-in
 
-Use an image with `cj-auth-status` and a site that permits password storage. For
-manual sign-in leave the defaults unchanged. Otherwise enable this line in `.env`:
+Both `dev` and `prod` use the same directory. To keep interactive login, leave
+it empty. To enable automatic login, create `.secrets/kerberos/` with mode 0700
+before the first start and save the password in `password` (one line, mode 0600).
+Compose can create a missing directory as root. To use another directory set
+`CJ_KERBEROS_DIR` in `.env` and recreate the frontend. Keep this dedicated directory
+outside Lab mounts and build contexts. Host and Docker administrators can read
+the plaintext. Never put the password in `.env`.
 
-```dotenv
-COMPOSE_FILE=compose.yaml:compose.auth.yaml
-```
+The frontend checks the file at startup and on its timer. To use a new or
+replaced file immediately, run `docker exec cj-frontend cj-login`. A rejected
+password pauses attempts until you correct the file and run that command again.
+`docker exec cj-frontend cj-logout` signs out across restarts even with the file
+present. Removing the file leaves the current ticket and its renewal intact.
 
-In the deployment checkout, prepare the file with owner-only permissions:
-
-```bash
-mkdir -p .secrets
-(umask 077 && touch .secrets/metacentrum_password)
-chmod 600 .secrets/metacentrum_password
-```
-
-Open `.secrets/metacentrum_password` in your editor and save just the password
-on one line, without quotes or a variable name. For a different location, set
-`CJ_PASSWORD_FILE` in `.env` to the path of your private file.
-
-Keep the password outside directories mounted by the Lab, including the AWS
-directory. Only the frontend receives the password file. Host administrators and
-Docker administrators can read the plaintext. Never put the password in `.env`.
-
-Run `docker compose up -d --force-recreate frontend` after enabling the overlay
-or replacing the file. This interrupts local workers and tunnels. If there is no
-valid ticket or it reaches the renewal limit, the frontend signs in automatically.
-Check with `docker exec cj-frontend cj-auth-status`. A rejected login pauses retries
-even after restart. Correct the file, recreate the frontend and run
-`docker exec cj-frontend cj-login` to resume. To remove the mount, disable the
-overlay before recreating the service.
+**Upgrading:** use a frontend image that supports directory mounts. Replace
+`dev-auto` or `prod-auto` with `dev` or `prod`. Remove the old `COMPOSE_FILE`
+and `CJ_PASSWORD_FILE` settings. For automatic login move the old
+`.secrets/metacentrum_password` to `.secrets/kerberos/password` before recreating
+the service. Keep the existing project name to retain its volumes.
 
 Open [http://127.0.0.1:5173](http://127.0.0.1:5173). Do not launch a remote run until
 the remaining remote credentials and Kubernetes Secret have been prepared.
