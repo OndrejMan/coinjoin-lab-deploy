@@ -145,7 +145,7 @@ your site requires a custom `krb5.conf`; it contains server/domain settings, not
 your password or ticket.
 
 The default PBS server is `pbs-m1.metacentrum.cz`; change `CJ_PBS_SERVER` only if your
-account/site uses another server. Keep the default `LAB_BIND=127.0.0.1` and
+account/site uses another server. Leave `DANGEROUS_LAB_BIND` unset (localhost only) and keep
 `LAB_PORT=5173` for local use. The web interface has no built-in login.
 
 The two `latest` tags can change at different times. For a repeatable deployment

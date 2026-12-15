@@ -80,6 +80,21 @@ class ComposeTest(unittest.TestCase):
         )
         return json.loads(result.stdout)
 
+    def test_network_access_requires_explicit_bind_address(self):
+        for mode in ("dev", "prod"):
+            for options, address in (
+                ({}, "127.0.0.1"),
+                ({"LAB_BIND": "0.0.0.0"}, "127.0.0.1"),
+                ({"DANGEROUS_LAB_BIND": ""}, "127.0.0.1"),
+                ({"DANGEROUS_LAB_BIND": "192.168.1.10"}, "192.168.1.10"),
+            ):
+                with self.subTest(mode=mode, options=options):
+                    lab = self.config(mode, LAB_PORT=5180, **options)["services"]["lab"]
+                    port, = lab["ports"]
+                    self.assertEqual(port["host_ip"], address)
+                    self.assertEqual(port["published"], "5180")
+                    self.assertEqual(port["target"], 5173)
+
     def test_pinned_pair_overrides_both_floating_tags(self):
         pins = versions()
         services = self.config(pinned=True)["services"]

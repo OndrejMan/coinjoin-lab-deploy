@@ -105,8 +105,8 @@ COMPOSE_PROJECT_NAME=scenario-lab
 
 Keep using the site file in `../scenario-lab/site/` for both containers and
 native Lab commands. Development uses the host's `/etc/krb5.conf` by default.
-Set `LAB_BIND` explicitly if you need the previous LAN binding. The default
-is loopback. Keep the existing paths for runs, downloads, the catalogue and
+The old `LAB_BIND` setting is ignored. Both profiles now publish the port on
+loopback by default. Keep the existing paths for runs, downloads, the catalogue and
 the MCP directory. Relative paths resolve from this deployment directory.
 
 ```sh
@@ -224,8 +224,11 @@ It leaves the volumes, queued jobs and workload image selections in place.
 
 ## Notes
 
-- The Lab's page has no login. `LAB_BIND` stays `127.0.0.1` unless a proxy with
-  authentication stands in front of it.
+- The page and MCP share one port and have no login. Leave `DANGEROUS_LAB_BIND`
+  unset or empty for localhost only. To switch to a trusted LAN, set it in
+  `.env` to this host's LAN address (e.g. `DANGEROUS_LAB_BIND=192.168.1.10`).
+  This replaces the loopback binding. `0.0.0.0` publishes on all IPv4 interfaces.
+  Apply either change with `docker compose up -d --no-deps --no-build lab`.
 - Published deployments use Docker volumes for `lab-runs` (the Lab's run records), `lab-downloads`
   (downloaded runs), `scenarios` (your scenario catalogue, empty at first; `LAB_SCENARIOS_DIR`
   mounts a directory of this machine instead, with the layout of coinjoin-scenarios), `frontend-home` (the frontend's run directories), `frontend-runs` (the

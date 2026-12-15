@@ -11,7 +11,7 @@ services:
     labels: &keep
       coinjoin.keep: "true"
     ports:
-      - "${LAB_BIND:-127.0.0.1}:${LAB_PORT:-5173}:5173"
+      - "${DANGEROUS_LAB_BIND:-127.0.0.1}:${LAB_PORT:-5173}:5173"
     environment:
       LAB_TRANSPORT: frontend
       ARTIFACT_URI: ${ARTIFACT_URI:-}

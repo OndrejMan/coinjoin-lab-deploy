@@ -80,7 +80,7 @@ flowchart LR
 
 ## Mounts and volumes
 
-### lab: `ghcr.io/ondrejman/scenario-lab`, port `${LAB_BIND}:${LAB_PORT}` → 5173
+### lab: `ghcr.io/ondrejman/scenario-lab`, port `${DANGEROUS_LAB_BIND}:${LAB_PORT}` → 5173
 
 | In the container | Source | Holds |
 |---|---|---|
