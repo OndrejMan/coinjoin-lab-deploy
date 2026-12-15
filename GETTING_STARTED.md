@@ -60,8 +60,8 @@ docker compose version
 ```
 
 Docker must be usable by your account. Git is needed to clone this deployment
-repository. You do not need host installations of Python, Node.js, Kubernetes tools,
-or Kerberos. The frontend supplies the client programs, and this repository supplies
+repository. No host installation of Python is needed. The
+frontend supplies the client programs, and this repository supplies
 the public MetaCentrum Kerberos configuration in `config/krb5.conf`.
 
 If package access requires authentication, run `docker login ghcr.io` and enter a
@@ -213,6 +213,39 @@ container renews it hourly while renewal is allowed. `7d` is the requested renew
 window, not a guarantee that one ticket remains valid for seven days without renewal.
 When renewal is no longer possible, run `cj-kinit` again. A ticket on your host
 computer is separate from this container's ticket.
+
+### Optional automatic sign-in
+
+Use an image with `cj-auth-status` and a site that permits password storage. For
+manual sign-in leave the defaults unchanged. Otherwise enable this line in `.env`:
+
+```dotenv
+COMPOSE_FILE=compose.yaml:compose.auth.yaml
+```
+
+In the deployment checkout, prepare the file with owner-only permissions:
+
+```bash
+mkdir -p .secrets
+(umask 077 && touch .secrets/metacentrum_password)
+chmod 600 .secrets/metacentrum_password
+```
+
+Open `.secrets/metacentrum_password` in your editor and save just the password
+on one line, without quotes or a variable name. For a different location, set
+`CJ_PASSWORD_FILE` in `.env` to the path of your private file.
+
+Keep the password outside directories mounted by the Lab, including the AWS
+directory. Only the frontend receives the password file. Host administrators and
+Docker administrators can read the plaintext. Never put the password in `.env`.
+
+Run `docker compose up -d --force-recreate frontend` after enabling the overlay
+or replacing the file. This interrupts local workers and tunnels. If there is no
+valid ticket or it reaches the renewal limit, the frontend signs in automatically.
+Check with `docker exec cj-frontend cj-auth-status`. A rejected login pauses retries
+even after restart. Correct the file, recreate the frontend and run
+`docker exec cj-frontend cj-login` to resume. To remove the mount, disable the
+overlay before recreating the service.
 
 Open [http://127.0.0.1:5173](http://127.0.0.1:5173). Do not launch a remote run until
 the remaining remote credentials and Kubernetes Secret have been prepared.
@@ -376,8 +409,8 @@ text and can start a new job from one. The in-memory Python session ends with th
   `docker exec -it cj-frontend cj-kinit` when needed.
 - Read local service logs with `docker compose logs --tail=100 frontend lab`.
 - To sign out of PBS access, run
-  `docker exec --user 1000:1000 cj-frontend kdestroy`. This removes the ticket;
-  it does not cancel already submitted remote jobs or close existing connections.
+  `docker exec cj-frontend cj-logout`. This removes the ticket and pauses login and
+  renewal across restarts. It does not cancel already submitted jobs or close existing connections.
   Stop the relevant runs/notebooks separately before signing out.
 - Update deployment files with `git pull`. Each `docker compose up -d` checks both
   image tags on GHCR, so keep Docker signed in for private images. The

@@ -72,12 +72,21 @@ docker exec -it cj-frontend cj-kinit
 until its renewal limit (7 days), after which you run `cj-kinit` again. The Lab is at
 http://127.0.0.1:5173.
 
+For [optional automatic sign-in](GETTING_STARTED.md#optional-automatic-sign-in),
+enable `COMPOSE_FILE=compose.yaml:compose.auth.yaml` in `.env` and create
+`./.secrets/metacentrum_password` manually (one line, mode 0600) before starting
+the services. Compose mounts it only in the frontend. Set `CJ_PASSWORD_FILE`
+only for a different path. Recreate the frontend after replacing the file. Use
+`docker exec cj-frontend cj-auth-status` to check the current mode. Sign out with
+`docker exec cj-frontend cj-logout` and resume with `docker exec cj-frontend cj-login`
+when the file is mounted. Logout survives a restart with the same ticket volume.
+
 ## Jupyter on MetaCentrum
 
 Open **Notebook over the index** from Mainnet. The notebook is a separate PBS job; the index is mounted read-only. Opening
 Jupyter goes through the Lab's socket to `cj-frontend`, which makes an SSH tunnel
-directly to the allocated node. It uses the same container Kerberos ticket obtained
-with `cj-kinit`. The compute node must be directly reachable and permit Kerberos SSH
+directly to the allocated node. It uses the same container Kerberos ticket as
+PBS submissions. The compute node must be directly reachable and permit Kerberos SSH
 authentication and port forwarding.
 
 Saved notebooks live in the real MetaCentrum shared home. The optional initial file
@@ -116,7 +125,7 @@ job on MetaCentrum (its conductor), the queue by another, and both go on while t
 containers are recreated or this machine is off. Recreating `cj-frontend` interrupts only a
 submission in flight, open notebook tunnels and a re-analysis or mainnet synchronization it
 is waiting on. The same holds for a second installation over the same bucket and login: it
-shows the same queue and the same runs, and needs only its own `cj-kinit`. A run's
+shows the same queue and the same runs, and needs its own Kerberos login. A run's
 `research_manifest.json` records the pipeline commit that drove it (`pipeline_source`) and
 the digests of the stage images, whatever the tags.
 

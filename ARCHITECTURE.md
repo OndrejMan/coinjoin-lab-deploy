@@ -56,8 +56,8 @@ flowchart LR
   when needed. For mainnet, the Lab ships those sources with the Dumplings baseline job
   on PBS and serves the finished pages after downloading them from S3.
 - **frontend → MetaCentrum.** S3 with `s5cmd`, Kubernetes with `kubectl` and the namespace's
-  kubeconfig, PBS with the OpenPBS client and the container's Kerberos ticket (`cj-kinit`,
-  renewed hourly). `network: host` because the PBS server answers only over IPv6. The
+  kubeconfig, PBS with the OpenPBS client and the container's Kerberos ticket (interactive
+  `cj-kinit` or optional automatic login, hourly renewal). `network: host` because the PBS server answers only over IPv6. The
   frontend only submits and asks: nothing of a run lives in it.
 - **PBS jobs that work for the Lab.** A run is driven by its **conductor job** and the
   experiment queue by the **queue job**, both in the site's `conductorQueue` (`oven`), with
@@ -97,7 +97,8 @@ catalogue: it is each user's data, so the Lab starts with an empty one.
 | `/secrets/kube/kubeconfig.yaml` | host `${KUBECONFIG_FILE}`, read-only | namespace kubeconfig, linked to `metacentrum.kubeconfig` |
 | `/etc/krb5.conf` | host `${KRB5_CONFIG_FILE:-./config/krb5.conf}`, read-only | MetaCentrum realm |
 | `/workspace/site` | host `./site`, read-only | `site.json` |
-| `/krb` | volume `frontend-ticket` | Kerberos ticket and renewal record |
+| `/krb` | volume `frontend-ticket` | Kerberos ticket, renewal record, persistent logout and blocked login flags |
+| `/run/secrets/metacentrum_password` | `${CJ_PASSWORD_FILE:-./.secrets/metacentrum_password}` via `compose.auth.yaml` | Optional login file for the frontend launcher only |
 | `${CJ_FRONTEND_HOME}` | volume `frontend-home` | the frontend's home: the Lab's run directories |
 | `/workspace/coinjoin-pipeline/scenarios/lab` | volume `frontend-lab-scenarios` | scenarios the Lab saves per run |
 | `/workspace/coinjoin-pipeline/examples/lab` | volume `frontend-lab-examples` | experiment files the Lab saves per run |

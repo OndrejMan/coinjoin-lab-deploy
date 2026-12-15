@@ -1,0 +1,9 @@
+# Opt in with COMPOSE_FILE=compose.yaml:compose.auth.yaml in .env.
+services:
+  frontend:
+    secrets:
+      - metacentrum_password
+
+secrets:
+  metacentrum_password:
+    file: ${CJ_PASSWORD_FILE:-./.secrets/metacentrum_password}
