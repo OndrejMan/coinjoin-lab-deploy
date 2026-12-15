@@ -84,6 +84,10 @@ for commands and migration steps.
 
 ## Local development
 
+Both profiles mount the catalogue at `/workspace/coinjoin-scenarios` outside the Lab checkout.
+Set `LAB_SCENARIOS_DIR=../coinjoin-scenarios` in `.env` to use a sibling catalogue in
+production. This is already the default for development.
+
 Keep the `scenario-lab`, `cj-frontend`, `coinjoin-pipeline`, `coinjoin-explorer`
 and `coinjoin-scenarios` checkouts beside this repository. Use `.env.example` here
 as the starting point. For an existing installation, transfer your settings from

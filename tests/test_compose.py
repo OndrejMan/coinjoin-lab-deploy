@@ -55,6 +55,17 @@ class ComposeTest(unittest.TestCase):
         self.assertEqual(self.mounts(services["lab"])["/workspace/lab-runs"]["source"], "lab-runs")
         self.assertEqual(self.mounts(services["frontend"])["/run/cj-frontend"]["source"], "frontend-socket")
 
+    def test_catalogue_mount_is_outside_the_lab_checkout(self):
+        target = "/workspace/coinjoin-scenarios"
+        default = self.mounts(self.config()["services"]["lab"])[target]
+        self.assertEqual((default["type"], default["source"]), ("volume", "scenarios"))
+        for mode in ("prod", "dev"):
+            with self.subTest(mode=mode):
+                lab = self.config(mode, LAB_SCENARIOS_DIR="../catalogue")["services"]["lab"]
+                mounts = self.mounts(lab)
+                self.assertNotIn("/workspace/scenario-lab/scenarios", mounts)
+                self.assertEqual(Path(mounts[target]["source"]), self.root / "catalogue")
+
     def test_only_frontend_mounts_the_optional_kerberos_directory(self):
         for mode in ("prod", "dev"):
             with self.subTest(mode=mode):
