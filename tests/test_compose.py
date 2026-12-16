@@ -95,18 +95,6 @@ class ComposeTest(unittest.TestCase):
                     self.assertEqual(port["published"], "5180")
                     self.assertEqual(port["target"], 5173)
 
-    def test_pbs_ssh_writes_need_a_separate_opt_in_and_are_frontend_only(self):
-        for mode in ("dev", "prod"):
-            key = "CJ_QSTAT_SSH_HOST"
-            self.assertEqual(self.config(mode)["services"]["frontend"]["environment"][key], "")
-            services = self.config(mode, CJ_QSTAT_SSH_HOST="login.example.org")["services"]
-            self.assertEqual(services["frontend"]["environment"][key], "login.example.org")
-            self.assertNotIn(key, services["lab"]["environment"])
-            self.assertEqual(services["frontend"]["environment"]["CJ_PBS_SSH_WRITES"], "0")
-            services = self.config(mode, CJ_QSTAT_SSH_HOST="login.example.org", CJ_PBS_SSH_WRITES="1")["services"]
-            self.assertEqual(services["frontend"]["environment"]["CJ_PBS_SSH_WRITES"], "1")
-            self.assertNotIn("CJ_PBS_SSH_WRITES", services["lab"]["environment"])
-
     def test_pinned_pair_overrides_both_floating_tags(self):
         pins = versions()
         services = self.config(pinned=True)["services"]

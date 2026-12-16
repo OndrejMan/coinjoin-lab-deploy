@@ -64,13 +64,9 @@ flowchart LR
 - **frontend → MetaCentrum.** S3 with `s5cmd`, Kubernetes with `kubectl` and the namespace's
   kubeconfig, PBS with the OpenPBS client and the container's Kerberos ticket (interactive
   `cj-kinit` or optional automatic login, hourly renewal). The container uses host networking.
-  With `CJ_QSTAT_SSH_HOST` configured, a direct PBS connection error can trigger one
-  `qstat` retry via Kerberos SSH. With `CJ_PBS_SSH_WRITES=1` the frontend uses a direct
-  `qstat -B` check to choose the route before each submission or cancellation. It
-  never repeats a write after losing its reply. The `pbs-direct.disabled` file beside
-  the frontend socket suppresses all direct connections by the wrappers, including
-  preflight checks. Only configured SSH operations remain available. The wrappers
-  serialize reads and defer them under heavy I/O or memory pressure.
+  The frontend connects directly to PBS. It serializes `qstat` reads and checks
+  local I/O, memory and disk pressure before opening a connection. The file
+  `pbs-direct.disabled` beside the socket pauses `qstat`, `qsub` and `qdel`.
   PBS runs independently of the frontend.
 - **PBS jobs that work for the Lab.** A run is driven by its **conductor job** and the
   experiment queue by the **queue job**, both in the site's `conductorQueue` (`oven`), with

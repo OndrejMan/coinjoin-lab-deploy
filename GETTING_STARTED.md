@@ -148,24 +148,10 @@ The default PBS server is `pbs-m1.metacentrum.cz`; change `CJ_PBS_SERVER` only i
 account/site uses another server. Leave `DANGEROUS_LAB_BIND` unset (localhost only) and keep
 `LAB_PORT=5173` for local use. The web interface has no built-in login.
 
-For SSH fallback, set `CJ_QSTAT_SSH_HOST` in `.env` to a trusted login
-host for the same PBS cluster. Use a frontend image with `pbs_client.py`. First verify
-the host key independently and ensure it is in the frontend account's known_hosts.
-After a direct connection error the container runs the query once via `ssh -K`,
-delegating its Kerberos ticket to that host. SSH rejects unknown or changed keys.
-An empty host disables the fallback. By default only `qstat` uses it.
-
-Set `CJ_PBS_SSH_WRITES=1` to allow the Lab to submit scripts and cancel jobs
-through the same host. The host needs Python 3 and the PBS commands. Recreate
-the frontend after changing these settings. A direct `qstat -B` check selects
-the route before each write. If the reply is lost, check PBS before retrying.
-
-To suspend direct access on a frontend with this feature, place an empty
-`pbs-direct.disabled` file next to `frontend.sock` in the shared socket directory
-(`.frontend-container/` of the Lab checkout in development). The wrappers then
-skip direct requests and probes. Only already permitted SSH operations can run.
-This takes effect on the next command and persists across restarts with that
-directory. Keep it in place until the PBS operator confirms direct access can resume.
+To pause PBS access from the frontend, place an empty `pbs-direct.disabled`
+file next to `frontend.sock` in the shared socket directory (`.frontend-container/`
+of the Lab checkout in development). This blocks `qstat`, `qsub` and `qdel`
+until you move the file aside. Jobs already submitted keep running.
 
 The two `latest` tags can change at different times. For a repeatable deployment
 follow [Checking a release and rolling back](README.md#checking-a-release-and-rolling-back).

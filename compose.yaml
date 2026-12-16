@@ -44,8 +44,6 @@ services:
       CJ_FRONTEND_UID: ${CJ_FRONTEND_UID:-1000}
       CJ_FRONTEND_GID: ${CJ_FRONTEND_GID:-1000}
       CJ_PBS_SERVER: ${CJ_PBS_SERVER:-pbs-m1.metacentrum.cz}
-      CJ_QSTAT_SSH_HOST: ${CJ_QSTAT_SSH_HOST:-}
-      CJ_PBS_SSH_WRITES: ${CJ_PBS_SSH_WRITES:-0}
     volumes:
       - ${S3_CREDENTIALS_DIR:-~/.aws}:/secrets/aws:ro
       # Bind the directory so a missing or replaced password needs no Compose change.
