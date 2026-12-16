@@ -49,7 +49,7 @@ requires a Secret in advance.
 
 On this machine:
 
-- Docker with Compose, IPv6 connectivity (MetaCentrum's PBS server has no IPv4 address),
+- Docker with Compose and network access to the PBS server for submissions,
 - `~/.aws/credentials` with the S3 key (the profile named in the site file),
 - the kubeconfig,
 - access to the images: `docker login ghcr.io` with a token that can read packages.

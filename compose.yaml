@@ -35,7 +35,7 @@ services:
     container_name: ${CJ_FRONTEND_CONTAINER:-cj-frontend}
     restart: unless-stopped
     labels: *keep
-    # The PBS server answers over IPv6.
+    # Use the host's routes to the PBS server.
     network_mode: host
     environment:
       CJ_FRONTEND_USER: ${CJ_FRONTEND_USER:?set your MetaCentrum login in .env}
@@ -44,6 +44,8 @@ services:
       CJ_FRONTEND_UID: ${CJ_FRONTEND_UID:-1000}
       CJ_FRONTEND_GID: ${CJ_FRONTEND_GID:-1000}
       CJ_PBS_SERVER: ${CJ_PBS_SERVER:-pbs-m1.metacentrum.cz}
+      CJ_QSTAT_SSH_HOST: ${CJ_QSTAT_SSH_HOST:-}
+      CJ_PBS_SSH_WRITES: ${CJ_PBS_SSH_WRITES:-0}
     volumes:
       - ${S3_CREDENTIALS_DIR:-~/.aws}:/secrets/aws:ro
       # Bind the directory so a missing or replaced password needs no Compose change.

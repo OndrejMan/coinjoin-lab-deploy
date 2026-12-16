@@ -51,7 +51,7 @@ is unset. Setting the repository variable `BUILD_ARM=true` adds `linux/arm64` to
 builds. Existing images keep their original platforms until rebuilt.
 
 This guide does not establish support for Docker Desktop on Windows or macOS.
-The frontend uses host networking and needs IPv6 connectivity to the configured
+The frontend uses host networking and needs connectivity to the configured
 MetaCentrum PBS server.
 
 Check your Docker installation:
@@ -147,6 +147,18 @@ your password or ticket.
 The default PBS server is `pbs-m1.metacentrum.cz`; change `CJ_PBS_SERVER` only if your
 account/site uses another server. Leave `DANGEROUS_LAB_BIND` unset (localhost only) and keep
 `LAB_PORT=5173` for local use. The web interface has no built-in login.
+
+For SSH fallback, set `CJ_QSTAT_SSH_HOST` in `.env` to a trusted login
+host for the same PBS cluster. Use a frontend image with `pbs_client.py`. First verify
+the host key independently and ensure it is in the frontend account's known_hosts.
+After a direct connection error the container runs the query once via `ssh -K`,
+delegating its Kerberos ticket to that host. SSH rejects unknown or changed keys.
+An empty host disables the fallback. By default only `qstat` uses it.
+
+Set `CJ_PBS_SSH_WRITES=1` to allow the Lab to submit scripts and cancel jobs
+through the same host. The host needs Python 3 and the PBS commands. Recreate
+the frontend after changing these settings. A direct `qstat -B` check selects
+the route before each write. If the reply is lost, check PBS before retrying.
 
 The two `latest` tags can change at different times. For a repeatable deployment
 follow [Checking a release and rolling back](README.md#checking-a-release-and-rolling-back).
@@ -434,7 +446,7 @@ text and can start a new job from one. The in-memory Python session ends with th
 | `krb5.conf` bind mount fails | Keep `config/krb5.conf` from this repository, or correct `KRB5_CONFIG_FILE`. A custom path must name an existing file. |
 | Wrong principal or no ticket | Match both configured principals and run `cj-kinit` inside the container. Host tickets are separate. |
 | Renewal or GSS authentication fails | Run `klist -f`, obtain a fresh renewable ticket, and check the PBS server configuration. |
-| PBS connection times out | IPv6 routing/firewall access from the frontend container, PBS hostname, and service availability. |
+| PBS connection times out | Routing/firewall access from the frontend container, PBS hostname, and service availability. |
 | S3 denies access | Check the endpoint, bucket, profile, key permissions and both credentials files. In `existing` mode also check the named Secret. |
 | Namespace check fails | Correct cluster/context, existing namespace, quota, and the reported RBAC permissions. |
 | Kubernetes upload fails | In `per-run` mode check Secret permissions and the PBS credentials file. In `existing` mode check that the named Secret in the run's namespace has `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY`. |

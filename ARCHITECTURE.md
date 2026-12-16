@@ -63,8 +63,11 @@ flowchart LR
   on PBS and serves the finished pages after downloading them from S3.
 - **frontend → MetaCentrum.** S3 with `s5cmd`, Kubernetes with `kubectl` and the namespace's
   kubeconfig, PBS with the OpenPBS client and the container's Kerberos ticket (interactive
-  `cj-kinit` or optional automatic login, hourly renewal). `network: host` because the PBS server answers only over IPv6. The
-  frontend only submits and asks: nothing of a run lives in it.
+  `cj-kinit` or optional automatic login, hourly renewal). The container uses host networking.
+  With `CJ_QSTAT_SSH_HOST` configured, a direct PBS connection error can trigger one
+  `qstat` retry via Kerberos SSH. With `CJ_PBS_SSH_WRITES=1` the frontend uses a direct
+  `qstat -B` check to choose the route before each submission or cancellation. It
+  never repeats a write after losing its reply. PBS runs independently of the frontend.
 - **PBS jobs that work for the Lab.** A run is driven by its **conductor job** and the
   experiment queue by the **queue job**, both in the site's `conductorQueue` (`oven`), with
   the node's Python, `s5cmd` and PBS client, the site's modules for `kubectl` and Node.js,
