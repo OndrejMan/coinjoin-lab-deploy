@@ -67,7 +67,11 @@ flowchart LR
   With `CJ_QSTAT_SSH_HOST` configured, a direct PBS connection error can trigger one
   `qstat` retry via Kerberos SSH. With `CJ_PBS_SSH_WRITES=1` the frontend uses a direct
   `qstat -B` check to choose the route before each submission or cancellation. It
-  never repeats a write after losing its reply. PBS runs independently of the frontend.
+  never repeats a write after losing its reply. The `pbs-direct.disabled` file beside
+  the frontend socket suppresses all direct connections by the wrappers, including
+  preflight checks. Only configured SSH operations remain available. The wrappers
+  serialize reads and defer them under heavy I/O or memory pressure.
+  PBS runs independently of the frontend.
 - **PBS jobs that work for the Lab.** A run is driven by its **conductor job** and the
   experiment queue by the **queue job**, both in the site's `conductorQueue` (`oven`), with
   the node's Python, `s5cmd` and PBS client, the site's modules for `kubectl` and Node.js,

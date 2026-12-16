@@ -160,6 +160,13 @@ through the same host. The host needs Python 3 and the PBS commands. Recreate
 the frontend after changing these settings. A direct `qstat -B` check selects
 the route before each write. If the reply is lost, check PBS before retrying.
 
+To suspend direct access on a frontend with this feature, place an empty
+`pbs-direct.disabled` file next to `frontend.sock` in the shared socket directory
+(`.frontend-container/` of the Lab checkout in development). The wrappers then
+skip direct requests and probes. Only already permitted SSH operations can run.
+This takes effect on the next command and persists across restarts with that
+directory. Keep it in place until the PBS operator confirms direct access can resume.
+
 The two `latest` tags can change at different times. For a repeatable deployment
 follow [Checking a release and rolling back](README.md#checking-a-release-and-rolling-back).
 Use both environment files on each `up` while keeping the pair pinned.
