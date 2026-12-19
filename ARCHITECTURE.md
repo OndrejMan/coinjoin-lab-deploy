@@ -65,8 +65,8 @@ flowchart LR
   kubeconfig, PBS with the OpenPBS client and the container's Kerberos ticket (interactive
   `cj-kinit` or optional automatic login, hourly renewal). The container uses host networking.
   The frontend connects directly to PBS. It serializes `qstat` reads and checks
-  local I/O, memory and disk pressure before opening a connection. The file
-  `pbs-direct.disabled` beside the socket pauses `qstat`, `qsub` and `qdel`.
+  local I/O, memory and disk pressure before opening a connection, except
+  for `qdel` so that cancellation remains possible under load.
   PBS runs independently of the frontend.
 - **PBS jobs that work for the Lab.** A run is driven by its **conductor job** and the
   experiment queue by the **queue job**, both in the site's `conductorQueue` (`oven`), with

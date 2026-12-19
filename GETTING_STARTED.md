@@ -148,11 +148,6 @@ The default PBS server is `pbs-m1.metacentrum.cz`; change `CJ_PBS_SERVER` only i
 account/site uses another server. Leave `DANGEROUS_LAB_BIND` unset (localhost only) and keep
 `LAB_PORT=5173` for local use. The web interface has no built-in login.
 
-To pause PBS access from the frontend, place an empty `pbs-direct.disabled`
-file next to `frontend.sock` in the shared socket directory (`.frontend-container/`
-of the Lab checkout in development). This blocks `qstat`, `qsub` and `qdel`
-until you move the file aside. Jobs already submitted keep running.
-
 The two `latest` tags can change at different times. For a repeatable deployment
 follow [Checking a release and rolling back](README.md#checking-a-release-and-rolling-back).
 Use both environment files on each `up` while keeping the pair pinned.
