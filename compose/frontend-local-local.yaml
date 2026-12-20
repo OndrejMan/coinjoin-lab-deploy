@@ -1,0 +1,16 @@
+services:
+  frontend:
+    extends:
+      file: sources.yaml
+      service: frontend-with-pipeline
+    build:
+      additional_contexts:
+        pipeline: service:pipeline-runtime
+
+  pipeline-runtime:
+    scale: 0
+    build:
+      context: ${PIPELINE_CHECKOUT_DIR:-../coinjoin-pipeline}
+      dockerfile: container/runtime.Dockerfile
+    image: coinjoin-pipeline-runtime:local
+    pull_policy: build

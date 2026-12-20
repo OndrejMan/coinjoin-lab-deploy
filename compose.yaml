@@ -1,18 +1,25 @@
-# COMPOSE_PROFILES selects dev or prod. The optional password works in both.
-# Keep the service names stable across modes so switching does not orphan containers.
 name: coinjoin-lab
+
+# A local frontend built on a local pipeline needs an extra build dependency.
+include:
+  - path: compose/frontend-${FRONTEND_SOURCE:-image}-${PIPELINE_SOURCE:-image}.yaml
+    project_directory: .
 
 services:
   lab:
     extends:
-      service: lab-${COMPOSE_PROFILES:-prod}
-    profiles: !reset []
+      file: sources.yaml
+      service: lab-${LAB_SOURCE:-image}-${EXPLORER_SOURCE:-image}
+    depends_on: [frontend]
     restart: unless-stopped
-    labels: &keep
+    labels:
       coinjoin.keep: "true"
     ports:
       - "${DANGEROUS_LAB_BIND:-127.0.0.1}:${LAB_PORT:-5173}:5173"
     environment:
+      LAB_SITE_CONFIG: /workspace/site/${LAB_SITE_FILE:-site.json}
+      LAB_DOWNLOAD_LABEL: ${LAB_DOWNLOAD_HOST_DIR:-the lab-downloads volume}
+      S3_QUOTA_BYTES: ${S3_QUOTA_BYTES:-}
       LAB_TRANSPORT: frontend
       ARTIFACT_URI: ${ARTIFACT_URI:-}
       S3_ENDPOINT_URL: ${S3_ENDPOINT_URL:-}
@@ -27,129 +34,11 @@ services:
     volumes:
       - ${LAB_MCP_FILES_DIR:-mcp-files}:${LAB_MCP_FILES_DIR:-/workspace/mcp-files}
       - ${S3_CREDENTIALS_DIR:-~/.aws}:/workspace/aws:ro
-
-  frontend:
-    extends:
-      service: frontend-${COMPOSE_PROFILES:-prod}
-    profiles: !reset []
-    container_name: ${CJ_FRONTEND_CONTAINER:-cj-frontend}
-    restart: unless-stopped
-    labels: *keep
-    # Use the host's routes to the PBS server.
-    network_mode: host
-    environment:
-      CJ_FRONTEND_USER: ${CJ_FRONTEND_USER:?set your MetaCentrum login in .env}
-      CJ_FRONTEND_HOME: ${CJ_FRONTEND_HOME:?set your MetaCentrum home in .env}
-      CJ_KERBEROS_PRINCIPAL: ${CJ_KERBEROS_PRINCIPAL:?set your Kerberos principal in .env}
-      CJ_FRONTEND_UID: ${CJ_FRONTEND_UID:-1000}
-      CJ_FRONTEND_GID: ${CJ_FRONTEND_GID:-1000}
-      CJ_PBS_SERVER: ${CJ_PBS_SERVER:-pbs-m1.metacentrum.cz}
-    volumes:
-      - ${S3_CREDENTIALS_DIR:-~/.aws}:/secrets/aws:ro
-      # Bind the directory so a missing or replaced password needs no Compose change.
-      - ${CJ_KERBEROS_DIR:-./.secrets/kerberos}:/run/secrets/kerberos:ro
-      - type: bind
-        source: ${KUBECONFIG_FILE:?set the kubeconfig of your namespace in .env}
-        target: /secrets/kube/kubeconfig.yaml
-        read_only: true
-        bind:
-          create_host_path: false
-      - frontend-ticket:/krb
-      - frontend-home:${CJ_FRONTEND_HOME}
-      - frontend-lab-scenarios:/workspace/coinjoin-pipeline/scenarios/lab
-      - frontend-lab-examples:/workspace/coinjoin-pipeline/examples/lab
-
-  # These templates are inherited above. The reserved profile keeps Compose
-  # from starting the templates themselves.
-  lab-prod:
-    profiles: [template]
-    image: ghcr.io/ondrejman/scenario-lab:${LAB_TAG:-latest}
-    pull_policy: always
-    depends_on: [frontend]
-    environment:
-      LAB_SITE_CONFIG: /workspace/site/${LAB_SITE_FILE:-site.json}
-      LAB_DOWNLOAD_LABEL: the lab-downloads volume
-    volumes:
-      - ./site:/workspace/site:ro
-      - lab-runs:/workspace/lab-runs
-      - lab-downloads:/workspace/metacentrum-data
-      - ${LAB_SCENARIOS_DIR:-scenarios}:/workspace/coinjoin-scenarios
-      - frontend-socket:/workspace/scenario-lab/.frontend-container
-
-  frontend-prod:
-    profiles: [template]
-    image: ghcr.io/ondrejman/cj-frontend:${FRONTEND_TAG:-latest}
-    pull_policy: always
-    environment:
-      CJ_SITE_CONFIG: /workspace/site/${LAB_SITE_FILE:-site.json}
-    volumes:
-      - type: bind
-        source: ${KRB5_CONFIG_FILE:-./config/krb5.conf}
-        target: /etc/krb5.conf
-        read_only: true
-        bind:
-          create_host_path: false
-      - ./site:/workspace/site:ro
-      - frontend-runs:/workspace/coinjoin-pipeline/coinjoin-runs
-      - frontend-socket:/run/cj-frontend
-
-  lab-dev:
-    profiles: [template]
-    image: scenario-lab:local
-    pull_policy: build
-    build:
-      context: ${LAB_CHECKOUT_DIR:-../scenario-lab}
-      target: dev
-    environment:
-      LAB_SITE_CONFIG: /workspace/scenario-lab/site/${LAB_SITE_FILE:-site.json}
-      LAB_DOWNLOAD_LABEL: ${LAB_DOWNLOAD_HOST_DIR:-../metacentrum-data}
-      S3_QUOTA_BYTES: ${S3_QUOTA_BYTES:-}
-    volumes:
-      - type: bind
-        source: ${LAB_CHECKOUT_DIR:-../scenario-lab}
-        target: /workspace/scenario-lab
-        bind:
-          create_host_path: false
-      - /workspace/scenario-lab/node_modules
-      - ${LAB_SCENARIOS_DIR:-../coinjoin-scenarios}:/workspace/coinjoin-scenarios:ro
-      - type: bind
-        source: ${EXPLORER_SOURCE_DIR:-../coinjoin-explorer/coinjoin-analysis/src/cj_browser}
-        target: /workspace/coinjoin-explorer/coinjoin-analysis/src/cj_browser
-        read_only: true
-        bind:
-          create_host_path: false
-      - ${LAB_DOWNLOAD_HOST_DIR:-../metacentrum-data}:/workspace/metacentrum-data
-      - ${LAB_RUNS_HOST_DIR:-../lab-runs}:/workspace/lab-runs
-
-  frontend-dev:
-    profiles: [template]
-    image: cj-frontend:local
-    pull_policy: build
-    build:
-      context: ${CJ_FRONTEND_CHECKOUT_DIR:-../cj-frontend}
-      additional_contexts:
-        pipeline: service:pipeline-runtime
-    environment:
-      CJ_SITE_CONFIG: /workspace/scenario-lab/site/${LAB_SITE_FILE:-site.json}
-    volumes:
-      - ${KRB5_CONFIG_FILE:-/etc/krb5.conf}:/etc/krb5.conf:ro
-      - type: bind
-        source: ${PIPELINE_CHECKOUT_DIR:-../coinjoin-pipeline}
-        target: /workspace/coinjoin-pipeline
-        bind:
-          create_host_path: false
-      - ${LAB_CHECKOUT_DIR:-../scenario-lab}/site:/workspace/scenario-lab/site:ro
-      - ${LAB_CHECKOUT_DIR:-../scenario-lab}/.frontend-container:/run/cj-frontend
-
-  # Build dependency only. Never run this as a container.
-  pipeline-runtime:
-    profiles: [dev]
-    scale: 0
-    build:
-      context: ${PIPELINE_CHECKOUT_DIR:-../coinjoin-pipeline}
-      dockerfile: container/runtime.Dockerfile
-    image: coinjoin-pipeline-runtime:local
-    pull_policy: build
+      - ${LAB_SITE_DIR:-./site}:/workspace/site:ro
+      - ${LAB_RUNS_HOST_DIR:-lab-runs}:/workspace/lab-runs
+      - ${LAB_DOWNLOAD_HOST_DIR:-lab-downloads}:/workspace/metacentrum-data
+      - ${LAB_SCENARIOS_DIR:-scenarios}:/workspace/coinjoin-scenarios:${LAB_SCENARIOS_ACCESS:-rw}
+      - ${FRONTEND_SOCKET_DIR:-frontend-socket}:/workspace/scenario-lab/.frontend-container
 
 volumes:
   mcp-files:

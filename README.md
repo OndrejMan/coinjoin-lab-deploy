@@ -3,14 +3,12 @@
 One Compose project runs the Scenario Lab and its frontend from published images
 or from local source checkouts. Run all Compose commands in `coinjoin-lab-deploy`.
 
-Use `COMPOSE_PROFILES=prod` (default) for published images or `dev` for local
-builds and live sources. Both use [the same sign-in rules](GETTING_STARTED.md#optional-automatic-sign-in).
-
-Set exactly one value in `.env`. The file uses that value to select a service
-definition through `extends`, so a CLI `--profile` flag alone cannot switch modes.
-Both use `docker compose up -d` and keep the service names `lab` and `frontend`.
-Development can still submit real jobs. See [Local development](#local-development)
-before migrating an existing checkout.
+By default both services use published images. To work on just one component,
+set its source to `local` in `.env`.
+For example, [developing Scenario Lab](#local-development) takes only
+`LAB_SOURCE=local` and a checkout of `scenario-lab` beside this repository.
+All source combinations use [the same sign-in rules](GETTING_STARTED.md#optional-automatic-sign-in)
+and can submit real jobs.
 
 **New user? Follow the [complete installation guide](GETTING_STARTED.md).** It covers
 account and storage preparation, every configuration file, credentials on the local
@@ -88,44 +86,90 @@ for commands and migration steps.
 
 ## Local development
 
-Both profiles mount the catalogue at `/workspace/coinjoin-scenarios` outside the Lab checkout.
-Set `LAB_SCENARIOS_DIR=../coinjoin-scenarios` in `.env` to use a sibling catalogue in
-production. This is already the default for development.
+### Choose individual components
 
-Keep the `scenario-lab`, `cj-frontend`, `coinjoin-pipeline`, `coinjoin-explorer`
-and `coinjoin-scenarios` checkouts beside this repository. Use `.env.example` here
-as the starting point. For an existing installation, transfer your settings from
-`scenario-lab/.env` and keep the original Compose project name so the ticket,
-home and pipeline volumes remain attached.
+Follow the published-image setup above, including `./site/site.json`.
+For example, to edit only Scenario Lab, put its checkout at `../scenario-lab`
+and use these settings in `.env`:
 
 ```dotenv
-COMPOSE_PROFILES=dev
-COMPOSE_PROJECT_NAME=scenario-lab
+LAB_SOURCE=local
+FRONTEND_SOURCE=image
+PIPELINE_SOURCE=image
+EXPLORER_SOURCE=image
 ```
-
-Keep using the site file in `../scenario-lab/site/` for both containers and
-native Lab commands. Development uses the host's `/etc/krb5.conf` by default.
-The old `LAB_BIND` setting is ignored. Both profiles now publish the port on
-loopback by default. Keep the existing paths for runs, downloads, the catalogue and
-the MCP directory. Relative paths resolve from this deployment directory.
 
 ```sh
 docker compose config --quiet
 docker compose up -d
 ```
 
-Use the same sign-in steps as above. Compose builds
-the Lab's `dev` target and the local pipeline runtime used by `cj-frontend`.
-The Lab, Explorer and pipeline use the live checkouts. Rebuild the frontend
-after changing its code or pipeline dependencies. Renew the Lab's anonymous
-dependency volume after changes to `package-lock.json` with
-`docker compose up -d --build --no-deps -V lab`.
+All four switches default to `image`. They can be combined freely. Only
+components set to `local` need a checkout. Paths are relative to this repository.
+Keep the same project name to reuse the data volumes, socket and ticket.
 
-For the first switch, wait for active local submissions, workers and notebook
-tunnels to finish. Run `up` directly with the existing project name. Do not
-remove the volumes. The socket remains at `../scenario-lab/.frontend-container/frontend.sock`.
+| Switch | What `local` does | Path setting and default |
+| --- | --- | --- |
+| `LAB_SOURCE` | Mounts the live Lab checkout. Vite reads the local UI and server. | `LAB_CHECKOUT_DIR=../scenario-lab` |
+| `FRONTEND_SOURCE` | Builds `cj-frontend:local` from its Dockerfile. | `CJ_FRONTEND_CHECKOUT_DIR=../cj-frontend` |
+| `PIPELINE_SOURCE` | Mounts the pipeline over the copy in either frontend. The run directory is configured separately. | `PIPELINE_CHECKOUT_DIR=../coinjoin-pipeline` |
+| `EXPLORER_SOURCE` | Mounts the Explorer Python sources read-only over the copy in the Lab image. | `EXPLORER_CHECKOUT_DIR=../coinjoin-explorer` |
 
-To check both configurations locally, run `python3 -B tests/test_compose.py`.
+### Full local build
+
+Set all four switches to `local` and run `docker compose up -d --build`.
+The two pairs work independently.
+
+- **Lab and Explorer.** With both local, Compose builds the Lab with its own
+  npm and Python dependencies and uses the Explorer checkout as a build context.
+  Otherwise it uses the published Lab image and mounts only the selected source.
+  `EXPLORER_SOURCE_DIR` can override the live `cj_browser` directory. For a
+  nonstandard repository location, set `EXPLORER_CHECKOUT_DIR` to its root.
+- **Frontend and pipeline.** With both local, Compose builds the pipeline
+  runtime before building the frontend. A local frontend alone uses its
+  Dockerfile's pinned runtime. A local pipeline alone uses the Python
+  dependencies in the published frontend.
+
+Run `docker compose up -d` after switching sources or changing frontend code.
+The Lab keeps `node_modules` in an anonymous volume when using a local checkout.
+After changing its dependencies or switching the underlying image, refresh it
+with `docker compose up -d --no-deps -V lab`. To return to published code,
+set all four switches to `image`.
+
+### Storage and migration
+
+Source selection leaves the site, data and socket paths alone. By default both
+services read `./site/site.json`, use the bundled Kerberos configuration on the
+frontend and keep data and the socket in Docker volumes. To change only the
+catalogue, set `LAB_SCENARIOS_DIR=../coinjoin-scenarios`. See [.env.example](.env.example)
+for the other paths. Create writable host directories before starting Docker.
+
+When upgrading, remove the old Compose profile setting from `.env` and the
+shell. Existing published-image installations need no further changes.
+For an existing all-local installation, keep the same `COMPOSE_PROJECT_NAME`
+and any custom paths, including `LAB_MCP_FILES_DIR`. To reproduce the former
+development defaults, use the following settings and adjust paths as needed.
+
+```dotenv
+LAB_SOURCE=local
+FRONTEND_SOURCE=local
+PIPELINE_SOURCE=local
+EXPLORER_SOURCE=local
+LAB_SITE_DIR=../scenario-lab/site
+LAB_RUNS_HOST_DIR=../lab-runs
+LAB_DOWNLOAD_HOST_DIR=../metacentrum-data
+LAB_SCENARIOS_DIR=../coinjoin-scenarios
+LAB_SCENARIOS_ACCESS=ro
+FRONTEND_SOCKET_DIR=../scenario-lab/.frontend-container
+PIPELINE_RUNS_HOST_DIR=../coinjoin-pipeline/coinjoin-runs
+KRB5_CONFIG_FILE=/etc/krb5.conf
+```
+
+Wait for active local submissions, workers and notebook tunnels to finish
+before the first switch. Run `docker compose config --quiet`, then
+`docker compose up -d`. Keep the existing volumes.
+
+To check all source combinations locally, run `python3 -B tests/test_compose.py`.
 This optional test uses example settings in a temporary directory and never starts
 containers. It requires the Docker Compose plugin and Python 3.
 
@@ -161,7 +205,7 @@ mounted at its own path; a path outside it is refused.
 
 ## Updating
 
-In `prod`, each start checks both configured image tags on GHCR and
+Each start checks GHCR for the services using published images. Compose
 recreates services whose images changed. Keep Docker signed in for private images.
 
 ```bash
@@ -209,12 +253,14 @@ When the Lab offers plan previews, it also validates both `cjp plan` replies
 with the Lab's schema. The initial Lab pin predates previews. A pass covers
 these interfaces only. It does not exercise sign-in or submit a remote job.
 
-For a rollback in `prod`, use the `versions.env` from a revision whose check
-passed. Clear exported tag overrides in the shell first. After local submissions
+For a rollback, set all four sources to `image` and use the
+`versions.env` from a revision whose check passed. Clear exported tag and
+source overrides in the shell first. After local submissions
 and notebook sessions finish, run:
 
 ```sh
 unset LAB_TAG FRONTEND_TAG
+unset LAB_SOURCE FRONTEND_SOURCE PIPELINE_SOURCE EXPLORER_SOURCE
 docker compose --env-file .env --env-file versions.env up -d
 ```
 

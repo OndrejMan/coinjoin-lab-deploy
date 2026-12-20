@@ -1,7 +1,7 @@
 # Install the CoinJoin Scenario Lab with your own account
 
-This guide covers `prod` using published container images.
-For local builds use [the development profile](README.md#local-development) in the same project. Emulations
+This guide uses the default published container images.
+To edit one component or build the full stack, see [Local development](README.md#local-development). Emulations
 run in Kubernetes; analysis and mainnet jobs run on MetaCentrum PBS compute nodes.
 Your computer runs the web interface and the `cj-frontend` container that submits work to MetaCentrum.
 You do not need to clone or build the pipeline, emulator, or analysis repositories.
@@ -125,7 +125,10 @@ Edit `.env`. For the example account on a computer whose local home is
 `/home/alice`, the required settings are:
 
 ```dotenv
-COMPOSE_PROFILES=prod
+LAB_SOURCE=image
+FRONTEND_SOURCE=image
+PIPELINE_SOURCE=image
+EXPLORER_SOURCE=image
 LAB_TAG=latest
 FRONTEND_TAG=latest
 CJ_FRONTEND_USER=alice
@@ -135,6 +138,10 @@ KUBECONFIG_FILE=/home/alice/.kube/coinjoin.yaml
 S3_CREDENTIALS_DIR=/home/alice/.config/coinjoin-lab/aws
 LAB_SITE_FILE=site.json
 ```
+
+Each source defaults to `image`. To edit only the Lab, set `LAB_SOURCE=local`
+and place the Scenario Lab checkout at `../scenario-lab`.
+The other repositories are optional.
 
 Use the actual absolute paths on your computer for `KUBECONFIG_FILE` and
 `S3_CREDENTIALS_DIR`. `CJ_FRONTEND_HOME` is the path of your **remote** MetaCentrum
@@ -209,8 +216,7 @@ The frontend renews it hourly for up to seven days. The Lab never asks for a pas
 
 ### Optional automatic sign-in
 
-Both `dev` and `prod` use the same directory. To keep interactive login, leave
-it empty. To enable automatic login, create `.secrets/kerberos/` with mode 0700
+To keep interactive login, leave `.secrets/kerberos/` empty. To enable automatic login, create `.secrets/kerberos/` with mode 0700
 before the first start and save the password in `password` (one line, mode 0600).
 Compose can create a missing directory as root. To use another directory set
 `CJ_KERBEROS_DIR` in `.env` and recreate the frontend. Keep this dedicated directory
@@ -223,8 +229,8 @@ password pauses attempts until you correct the file and run that command again.
 `docker exec cj-frontend cj-logout` signs out across restarts even with the file
 present. Removing the file leaves the current ticket and its renewal intact.
 
-**Upgrading:** use a frontend image that supports directory mounts. Replace
-`dev-auto` or `prod-auto` with `dev` or `prod`. Remove the old `COMPOSE_FILE`
+**Upgrading:** use a frontend image that supports directory mounts. Follow the
+[storage migration instructions](README.md#storage-and-migration). Remove the old `COMPOSE_FILE`
 and `CJ_PASSWORD_FILE` settings. For automatic login move the old
 `.secrets/metacentrum_password` to `.secrets/kerberos/password` before recreating
 the service. Keep the existing project name to retain its volumes.
@@ -409,7 +415,7 @@ text and can start a new job from one. The in-memory Python session ends with th
   `docker exec cj-frontend cj-logout`. This removes the ticket and pauses login and
   renewal across restarts. It does not cancel already submitted jobs or close existing connections.
   Stop the relevant runs/notebooks separately before signing out.
-- Update deployment files with `git pull`. Each `docker compose up -d` checks both
+- Update deployment files with `git pull`. With the defaults, each `docker compose up -d` checks both
   image tags on GHCR, so keep Docker signed in for private images. The
   README's [Updating](README.md#updating) says what recreating the frontend interrupts.
 - After changing `.env` or `site/site.json`, recreate the services with

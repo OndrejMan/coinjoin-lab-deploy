@@ -5,11 +5,9 @@ Based on this repository's `compose.yaml`, cj-frontend's `Dockerfile` and
 It shows what runs where, what each container mounts, and which jobs and images run on
 MetaCentrum.
 
-The same file defines `lab` and `frontend` in both modes. Each inherits its
-image, mounts and site paths from the definition selected by `COMPOSE_PROFILES`.
-The reserved `template` profile keeps the parent definitions out of normal runs.
-The tables below describe `prod`. Development differences are
-listed at the end.
+The four source choices in `.env` default to `image`. The tables below describe
+these defaults. [Development](#development) explains how Compose selects
+local code and builds dependencies.
 
 ## Who talks to whom
 
@@ -90,7 +88,7 @@ flowchart LR
 | `/workspace/lab-runs` | volume `lab-runs` | drafts, launched run records, settings, PBS usage (the queue is in S3) |
 | `/workspace/metacentrum-data` | volume `lab-downloads` | downloaded runs |
 | `/workspace/aws` | host `${S3_CREDENTIALS_DIR:-~/.aws}`, read-only | S3 key |
-| `/workspace/site` | host `./site`, read-only | `site.json` |
+| `/workspace/site` | host `${LAB_SITE_DIR:-./site}`, read-only | `site.json` |
 | `${LAB_MCP_FILES_DIR}` | volume `mcp-files`, or that host directory | files saved by MCP tools |
 | `/workspace/coinjoin-scenarios` | volume `scenarios`, or host `${LAB_SCENARIOS_DIR}` | your scenario catalogue: scenarios, prepared notebooks, recorded fin runs (empty by default) |
 | `/workspace/scenario-lab/.frontend-container` | volume `frontend-socket` | socket to the frontend |
@@ -105,9 +103,9 @@ catalogue: it is each user's data, so the Lab starts with an empty one.
 | `/secrets/aws` | host `${S3_CREDENTIALS_DIR:-~/.aws}`, read-only | S3 key, linked to the site's `metacentrum.credentialsFile` |
 | `/secrets/kube/kubeconfig.yaml` | host `${KUBECONFIG_FILE}`, read-only | namespace kubeconfig, linked to `metacentrum.kubeconfig` |
 | `/etc/krb5.conf` | host `${KRB5_CONFIG_FILE:-./config/krb5.conf}`, read-only | MetaCentrum realm |
-| `/workspace/site` | host `./site`, read-only | `site.json` |
+| `/workspace/site` | host `${LAB_SITE_DIR:-./site}`, read-only | `site.json` |
 | `/krb` | volume `frontend-ticket` | Kerberos ticket, renewal record, persistent logout and blocked login flags |
-| `/run/secrets/kerberos` | `${CJ_KERBEROS_DIR:-./.secrets/kerberos}`, read-only | Optional `password` file for the frontend launcher in either mode |
+| `/run/secrets/kerberos` | `${CJ_KERBEROS_DIR:-./.secrets/kerberos}`, read-only | Optional `password` file for the frontend launcher |
 | `${CJ_FRONTEND_HOME}` | volume `frontend-home` | the frontend's home: the Lab's run directories |
 | `/workspace/coinjoin-pipeline/scenarios/lab` | volume `frontend-lab-scenarios` | scenarios the Lab saves per run |
 | `/workspace/coinjoin-pipeline/examples/lab` | volume `frontend-lab-examples` | experiment files the Lab saves per run |
@@ -178,12 +176,19 @@ emulation runs.
 
 ## Development
 
-The `dev` profile uses local checkouts. The build-only service `pipeline-runtime` has scale zero.
+The two service pairs use independent source switches. The reusable definitions
+in `sources.yaml` are loaded through `extends` so they never run as separate
+containers. `compose.yaml` selects the Lab variant by `LAB_SOURCE` and
+`EXPLORER_SOURCE`. The Lab mounts local code with a separate `node_modules`
+volume. When both sources are local, its Dockerfile builds the `deploy` target
+with the Explorer repository as a named context. This target also prepares
+writable directories for fresh data volumes.
 
-- the Lab is built locally (`target: dev`) with the whole checkout mounted, and
-  `../lab-runs` and `../metacentrum-data` are host directories instead of volumes;
-- `../coinjoin-scenarios` and Explorer's `cj_browser` are mounted read-only instead of baked in;
-- the socket is in `../scenario-lab/.frontend-container` and both services use `../scenario-lab/site`;
-- cj-frontend is built from `../cj-frontend` on `coinjoin-pipeline-runtime:local`, mounts the
-  live `../coinjoin-pipeline` checkout and the host's `/etc/krb5.conf`, and has no
-  `frontend-runs` volume, so run directories land in the checkout's `coinjoin-runs/`.
+The frontend file in `compose/` is selected by `FRONTEND_SOURCE` followed by
+`PIPELINE_SOURCE`. Only the local/local file adds the build-only service
+`pipeline-runtime` at scale zero. The local frontend builds on this runtime
+or the one pinned in its Dockerfile. Either frontend can mount a live pipeline.
+
+`LAB_SITE_DIR` and `FRONTEND_SOCKET_DIR` apply to both containers. Host paths
+for the catalogue, run records, downloads and pipeline runs are independent
+of these choices. See [Storage and migration](README.md#storage-and-migration).

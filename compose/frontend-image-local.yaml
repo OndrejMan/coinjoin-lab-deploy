@@ -1,0 +1,5 @@
+services:
+  frontend:
+    extends:
+      file: sources.yaml
+      service: frontend-with-pipeline

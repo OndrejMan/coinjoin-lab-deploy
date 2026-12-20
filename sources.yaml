@@ -1,0 +1,108 @@
+# Each pair selects the service source first, then its bundled component.
+services:
+  lab-image-image:
+    image: ghcr.io/ondrejman/scenario-lab:${LAB_TAG:-latest}
+    pull_policy: always
+
+  lab-local-image:
+    extends:
+      service: lab-image-image
+    volumes:
+      - &lab-checkout
+        type: bind
+        source: ${LAB_CHECKOUT_DIR:-../scenario-lab}
+        target: /workspace/scenario-lab
+        bind:
+          create_host_path: false
+      - /workspace/scenario-lab/node_modules
+
+  lab-image-local:
+    extends:
+      service: lab-image-image
+    volumes:
+      - &explorer-checkout
+        type: bind
+        source: ${EXPLORER_SOURCE_DIR:-${EXPLORER_CHECKOUT_DIR:-../coinjoin-explorer}/coinjoin-analysis/src/cj_browser}
+        target: /workspace/coinjoin-explorer/coinjoin-analysis/src/cj_browser
+        read_only: true
+        bind:
+          create_host_path: false
+
+  lab-local-local:
+    image: scenario-lab:local
+    pull_policy: build
+    build:
+      context: ${LAB_CHECKOUT_DIR:-../scenario-lab}
+      target: deploy
+      additional_contexts:
+        explorer: ${EXPLORER_CHECKOUT_DIR:-../coinjoin-explorer}
+    volumes:
+      - *lab-checkout
+      - /workspace/scenario-lab/node_modules
+      - *explorer-checkout
+
+  frontend-base:
+    container_name: ${CJ_FRONTEND_CONTAINER:-cj-frontend}
+    restart: unless-stopped
+    labels:
+      coinjoin.keep: "true"
+    # Use the host's routes to the PBS server.
+    network_mode: host
+    environment:
+      CJ_SITE_CONFIG: /workspace/site/${LAB_SITE_FILE:-site.json}
+      CJ_FRONTEND_USER: ${CJ_FRONTEND_USER:?set your MetaCentrum login in .env}
+      CJ_FRONTEND_HOME: ${CJ_FRONTEND_HOME:?set your MetaCentrum home in .env}
+      CJ_KERBEROS_PRINCIPAL: ${CJ_KERBEROS_PRINCIPAL:?set your Kerberos principal in .env}
+      CJ_FRONTEND_UID: ${CJ_FRONTEND_UID:-1000}
+      CJ_FRONTEND_GID: ${CJ_FRONTEND_GID:-1000}
+      CJ_PBS_SERVER: ${CJ_PBS_SERVER:-pbs-m1.metacentrum.cz}
+    volumes:
+      - ${S3_CREDENTIALS_DIR:-~/.aws}:/secrets/aws:ro
+      # Bind the directory so a missing or replaced password needs no Compose change.
+      - ${CJ_KERBEROS_DIR:-./.secrets/kerberos}:/run/secrets/kerberos:ro
+      - type: bind
+        source: ${KUBECONFIG_FILE:?set the kubeconfig of your namespace in .env}
+        target: /secrets/kube/kubeconfig.yaml
+        read_only: true
+        bind:
+          create_host_path: false
+      - frontend-ticket:/krb
+      - frontend-home:${CJ_FRONTEND_HOME}
+      - frontend-lab-scenarios:/workspace/coinjoin-pipeline/scenarios/lab
+      - frontend-lab-examples:/workspace/coinjoin-pipeline/examples/lab
+      - type: bind
+        source: ${KRB5_CONFIG_FILE:-./config/krb5.conf}
+        target: /etc/krb5.conf
+        read_only: true
+        bind:
+          create_host_path: false
+      - ${LAB_SITE_DIR:-./site}:/workspace/site:ro
+      - ${PIPELINE_RUNS_HOST_DIR:-frontend-runs}:/workspace/coinjoin-pipeline/coinjoin-runs
+      - ${FRONTEND_SOCKET_DIR:-frontend-socket}:/run/cj-frontend
+
+  frontend-image:
+    extends:
+      service: frontend-base
+    image: ghcr.io/ondrejman/cj-frontend:${FRONTEND_TAG:-latest}
+    pull_policy: always
+
+  frontend-local:
+    extends:
+      service: frontend-base
+    image: cj-frontend:local
+    pull_policy: build
+    build:
+      context: ${CJ_FRONTEND_CHECKOUT_DIR:-../cj-frontend}
+
+  frontend-with-pipeline:
+    extends:
+      service: frontend-${FRONTEND_SOURCE:-image}
+    environment:
+      # Never report the embedded revision for a source directory without .git.
+      COINJOIN_PIPELINE_GIT_COMMIT: ""
+    volumes:
+      - type: bind
+        source: ${PIPELINE_CHECKOUT_DIR:-../coinjoin-pipeline}
+        target: /workspace/coinjoin-pipeline
+        bind:
+          create_host_path: false
