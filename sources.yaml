@@ -84,6 +84,11 @@ services:
     extends:
       service: frontend-base
     image: ghcr.io/ondrejman/cj-frontend:${FRONTEND_TAG:-latest}
+    environment:
+      # Carry the configured pair into cjp version and the detached queue bundle.
+      COINJOIN_FRONTEND_IMAGE: ghcr.io/ondrejman/cj-frontend:${FRONTEND_TAG:-latest}
+      COINJOIN_LAB_SOURCE: ${LAB_SOURCE:-image}
+      COINJOIN_LAB_IMAGE: ghcr.io/ondrejman/scenario-lab:${LAB_TAG:-latest}
     pull_policy: always
 
   frontend-local:

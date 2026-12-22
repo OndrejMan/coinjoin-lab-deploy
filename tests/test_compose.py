@@ -110,6 +110,11 @@ class ComposeTest(unittest.TestCase):
             services["frontend"]["image"], "ghcr.io/ondrejman/cj-frontend:" + pins["FRONTEND_TAG"]
         )
 
+        env = services["frontend"]["environment"]
+        self.assertEqual(env["COINJOIN_FRONTEND_IMAGE"], services["frontend"]["image"])
+        self.assertEqual(env["COINJOIN_LAB_IMAGE"], services["lab"]["image"])
+        self.assertEqual(env["COINJOIN_LAB_SOURCE"], "image")
+
     @staticmethod
     def mounts(service):
         return {v["target"]: v for v in service["volumes"]}
@@ -210,7 +215,11 @@ class ComposeTest(unittest.TestCase):
         lab = services["lab"]
         self.assertEqual(Path(self.mounts(lab)["/workspace/scenario-lab"]["source"]), self.root / "my-lab")
         self.assertTrue(lab["image"].endswith(versions()["LAB_TAG"]))
-        self.assertEqual(services["frontend"], self.config(pinned=True)["services"]["frontend"])
+        frontend = services["frontend"]
+        self.assertEqual(frontend["environment"].pop("COINJOIN_LAB_SOURCE"), "local")
+        published = self.config(pinned=True)["services"]["frontend"]
+        published["environment"].pop("COINJOIN_LAB_SOURCE")
+        self.assertEqual(frontend, published)
 
     def test_invalid_sources_fail(self):
         for key in SOURCES:

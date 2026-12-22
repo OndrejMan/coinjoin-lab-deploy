@@ -223,6 +223,12 @@ the digests of the stage images, whatever the tags.
 
 ### Checking a release and rolling back
 
+When using the published frontend, Compose passes the selected frontend and Lab
+image references to the pipeline. The CLI carries them through the queue in
+`pipeline_source.deployment_images`. A locally mounted Lab is excluded.
+Use `versions.env` for exact deployment digests. A running container cannot
+recover its original digest from today's value of a floating tag.
+
 The default `latest` tags move independently. [versions.env](versions.env) records
 one pair of full commit tags and image digests plus the pipeline commit inside
 `cj-frontend`. Keep your account settings in `.env`. To propose a release, update
