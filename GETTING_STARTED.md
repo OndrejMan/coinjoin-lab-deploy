@@ -61,6 +61,8 @@ docker version
 docker compose version
 ```
 
+For a local image build, also check [Buildx and BuildKit](README.md#local-development).
+
 Docker must be usable by your account. Git is needed to clone this deployment
 repository. No host installation of Python is needed. The
 frontend supplies the client programs, and this repository supplies

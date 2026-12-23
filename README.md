@@ -86,6 +86,22 @@ for commands and migration steps.
 
 ## Local development
 
+Install the Docker Buildx plugin and use BuildKit when building locally.
+This applies when `FRONTEND_SOURCE=local` or when both `LAB_SOURCE` and
+`EXPLORER_SOURCE` are `local`. Published images and source mounts alone need
+no builder. Check the installation before running Compose:
+
+```sh
+docker buildx version
+docker buildx ls
+```
+
+If either command fails, install or enable Buildx for your Docker installation.
+If the build reports an unsupported architecture with an empty value or ignores
+`additional_contexts`, check that BuildKit is enabled (remove `DOCKER_BUILDKIT=0`).
+The classic builder does not supply `TARGETARCH` or the extra contexts used for
+the local pipeline runtime and Explorer checkout.
+
 ### Choose individual components
 
 Follow the published-image setup above, including `./site/site.json`.
